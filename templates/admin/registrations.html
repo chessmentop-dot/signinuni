@@ -18,6 +18,13 @@
     <option value="approved" {{ 'selected' if args.get('payment_status') == 'approved' }}>تأییدشده</option>
     <option value="rejected" {{ 'selected' if args.get('payment_status') == 'rejected' }}>ردشده</option>
   </select>
+  <select name="doc_match">
+    <option value="all" {{ 'selected' if args.get('doc_match', 'all') == 'all' }}>همه سندها</option>
+    <option value="match" {{ 'selected' if args.get('doc_match') == 'match' }}>تطبیق یافته ✅</option>
+    <option value="mismatch" {{ 'selected' if args.get('doc_match') == 'mismatch' }}>عدم تطبیق ⚠️</option>
+    <option value="no_doc" {{ 'selected' if args.get('doc_match') == 'no_doc' }}>بدون شماره سند ➖</option>
+    <option value="none" {{ 'selected' if args.get('doc_match') == 'none' }}>هنوز تطبیق نشده</option>
+  </select>
   <select name="ticket_status">
     <option value="all" {{ 'selected' if args.get('ticket_status', 'all') == 'all' }}>همه بلیت‌ها</option>
     <option value="none" {{ 'selected' if args.get('ticket_status') == 'none' }}>بدون بلیت</option>
@@ -43,6 +50,7 @@
   <div class="export-row">
     <a class="btn btn-outline btn-sm" href="{{ url_for('admin.registrations_export', **args) }}">⬇️ خروجی Excel/CSV</a>
     <a class="btn btn-outline btn-sm" href="{{ url_for('admin.registrations_print', **args) }}" target="_blank">🖨️ چاپ لیست</a>
+    <a class="btn btn-outline btn-sm" href="{{ url_for('admin.reconciliation') }}">🧾 تطبیق واریزی‌ها (اکسل سند)</a>
   </div>
 </div>
 
@@ -54,11 +62,12 @@
         <th><a href="{{ url_for('admin.registrations', sort='name', dir=new_dir, **args_nosort) }}">نام{% if args.get('sort') == 'name' %} {{ '↓' if sort_dir == 'desc' else '↑' }}{% endif %}</a></th>
         <th>موبایل</th>
         <th><a href="{{ url_for('admin.registrations', sort='ref', dir=new_dir, **args_nosort) }}">شماره سند{% if args.get('sort') == 'ref' %} {{ '↓' if sort_dir == 'desc' else '↑' }}{% endif %}</a></th>
+        <th>تطبیق سند</th>
         <th>پرداخت</th>
         <th>بلیت</th>
         <th>مراسم</th>
         <th><a href="{{ url_for('admin.registrations', sort='created_at', dir=new_dir, **args_nosort) }}">تاریخ ثبت{% if args.get('sort', 'created_at') == 'created_at' %} {{ '↓' if sort_dir == 'desc' else '↑' }}{% endif %}</a></th>
-        <th></th>
+        <th>بررسی سریع</th>
       </tr>
     </thead>
     <tbody>
@@ -68,17 +77,41 @@
           <td>{{ reg.display_name or '—' }}</td>
           <td>{{ reg.participant_mobile or '—' }}</td>
           <td>{{ reg.payment_ref or '—' }}</td>
-          <td>{{ payment_badge(reg.payment_status) }}</td>
           <td>
+            {% if reg.doc_match_status == 'match' %}<span class="badge badge-ok" title="شماره سند در فایل واریزی شما یافت شد">✅ تطبیق</span>
+            {% elif reg.doc_match_status == 'mismatch' %}<span class="badge badge-warn" title="شماره سند در فایل واریزی شما نبود — دستی بررسی کنید">⚠️ عدم تطبیق</span>
+            {% elif reg.doc_match_status == 'no_doc' %}<span class="badge badge-muted" title="کاربر شماره سندی وارد نکرده است">بدون سند</span>
+            {% else %}<span class="badge badge-muted">—</span>{% endif %}
+          </td>
+          <td class="js-payment-cell">{{ payment_badge(reg.payment_status) }}</td>
+          <td class="js-ticket-cell">
             {% if reg.ticket %}{{ ticket_badge(reg.ticket.status) }}
             {% else %}<span class="badge badge-muted">—</span>{% endif %}
           </td>
           <td>{{ reg.event.title | truncate(22) }}</td>
           <td>{{ reg.created_at | jdt('%Y-%m-%d %H:%M') }}</td>
-          <td><a class="btn btn-ghost btn-sm" href="{{ url_for('admin.registration_detail', rid=reg.id) }}">جزئیات</a></td>
+          <td class="actions-cell">
+            {% if not reg.is_cancelled %}
+              {% if reg.payment_status != 'approved' %}
+                <button type="button" class="btn btn-sm qr-approve js-quick-review"
+                        data-decision="approve" data-rid="{{ reg.id }}"
+                        data-code="{{ reg.code }}" data-name="{{ reg.display_name }}"
+                        data-ref="{{ reg.payment_ref }}"
+                        title="تأیید پرداخت و صدور بلیت (پس از تأیید در پنجره)">✓ تأیید</button>
+              {% endif %}
+              {% if reg.payment_status != 'rejected' %}
+                <button type="button" class="btn btn-sm btn-danger js-quick-review"
+                        data-decision="reject" data-rid="{{ reg.id }}"
+                        data-code="{{ reg.code }}" data-name="{{ reg.display_name }}"
+                        data-ref="{{ reg.payment_ref }}"
+                        title="رد پرداخت (پس از تأیید در پنجره)">✗ رد</button>
+              {% endif %}
+            {% endif %}
+            <a class="btn btn-ghost btn-sm" href="{{ url_for('admin.registration_detail', rid=reg.id) }}">جزئیات</a>
+          </td>
         </tr>
       {% else %}
-        <tr><td colspan="9" class="muted-note">ثبت‌نامی مطابق فیلترها یافت نشد.</td></tr>
+        <tr><td colspan="10" class="muted-note">ثبت‌نامی مطابق فیلترها یافت نشد.</td></tr>
       {% endfor %}
     </tbody>
   </table>
@@ -95,4 +128,33 @@
     {% endif %}
   </div>
 {% endif %}
+{% endblock %}
+{% block scripts %}
+{% include 'admin/_quick_review.html' %}
+<script>
+// پس از تأیید/رد سریع، ردیف بدون رفرش صفحه به‌روز می‌شود
+window.qrOnSuccess = function (row, data) {
+  if (!row) return;
+  var p = row.querySelector('.js-payment-cell');
+  if (p && data.payment_status) {
+    p.innerHTML = data.payment_status === 'approved'
+      ? '<span class="badge badge-ok">✓ تأییدشده</span>'
+      : data.payment_status === 'rejected'
+        ? '<span class="badge badge-danger">✗ ردشده</span>'
+        : '<span class="badge badge-warn">⏳ در انتظار بررسی</span>';
+  }
+  var t = row.querySelector('.js-ticket-cell');
+  if (t) {
+    var ts = data.ticket_status;
+    t.innerHTML = ts === 'used' ? '<span class="badge badge-info">✓ استفاده‌شده</span>'
+      : ts === 'cancelled' ? '<span class="badge badge-danger">✗ لغوشده</span>'
+      : ts === 'issued' ? '<span class="badge badge-primary">🎫 صادرشده</span>'
+      : '<span class="badge badge-muted">—</span>';
+  }
+  Array.prototype.forEach.call(row.querySelectorAll('.js-quick-review'), function (b) {
+    if (b.getAttribute('data-decision') === 'approve' && data.payment_status === 'approved') b.remove();
+    if (b.getAttribute('data-decision') === 'reject' && data.payment_status === 'rejected') b.remove();
+  });
+};
+</script>
 {% endblock %}

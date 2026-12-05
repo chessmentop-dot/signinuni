@@ -1,0 +1,79 @@
+{% extends 'base.html' %}
+{% from '_macros.html' import csrf_input %}
+{% block title %}تطبیق واریزی‌ها — {{ config['APP_NAME'] }}{% endblock %}
+{% block content %}
+<h1 class="page-title">تطبیق واریزی‌ها با فایل اکسل</h1>
+
+<div class="alert alert-info">
+  شماره سندهای واریزی حساب خودتان را در قالب فایل Excel (xlsx) یا CSV بارگذاری کنید تا با شماره سندهایی که
+  کاربران در فرم ثبت‌نام وارد کرده‌اند مقایسه شود.
+  <strong>هیچ پرداختی به‌صورت خودکار تأیید یا رد نمی‌شود</strong> — نتیجه ابتدا به‌صورت پیش‌نمایش نمایش داده
+  می‌شود و فلگ‌ها فقط پس از کلیک شما روی «ثبت فلگ‌ها» ذخیره می‌گردند. تأیید پرداخت هر فرد همیشه با کلیک صریح
+  شما روی دکمهٔ تأیید انجام می‌شود.
+</div>
+
+<div class="detail-card">
+  <h2 class="section-title">بارگذاری فایل شماره سندها</h2>
+  <form method="post" action="{{ url_for('admin.reconciliation_upload') }}" enctype="multipart/form-data">
+    {{ csrf_input() }}
+    <div class="form-grid">
+      <div class="form-field">
+        <label class="field-label" for="recon-file">فایل شماره سندها (xlsx یا csv)</label>
+        <input type="file" id="recon-file" name="file" accept=".xlsx,.csv" required>
+        <div class="field-help">
+          کافی است ستون شماره سند در فایل باشد؛ ستون‌های دیگر (نام، تاریخ، مبلغ) نادیده گرفته می‌شوند.
+          ارقام فارسی، فاصله و خط تیره خودکار یک‌سان‌سازی می‌شوند. حداقل ۳ کاراکتر و حاوی رقم بودن سند الزامی است.
+        </div>
+      </div>
+      <div class="form-field">
+        <label class="field-label" for="recon-event">محدودهٔ مقایسه</label>
+        <select id="recon-event" name="event_id">
+          <option value="">همهٔ مراسم‌ها</option>
+          {% for ev in events %}
+            <option value="{{ ev.id }}">{{ ev.title | truncate(50) }}</option>
+          {% endfor %}
+        </select>
+        <div class="field-help">برای تطبیق فقط یک مراسم، آن را انتخاب کنید.</div>
+      </div>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-primary">🔍 مقایسه و نمایش پیش‌نمایش</button>
+    </div>
+  </form>
+</div>
+
+<h2 class="section-title">دسته‌های اخیر</h2>
+<div class="table-wrap">
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th>#</th>
+        <th>فایل</th>
+        <th>تعداد سند</th>
+        <th>محدوده</th>
+        <th>وضعیت</th>
+        <th>تاریخ</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for b in batches %}
+      <tr>
+        <td>{{ b.id }}</td>
+        <td>{{ b.filename or '—' }}</td>
+        <td>{{ b.numbers_count }}</td>
+        <td>{{ 'همهٔ مراسم‌ها' if not b.event_id else (b.event.title | truncate(30) if b.event else 'مراسم حذف‌شده') }}</td>
+        <td>
+          {% if b.status == 'applied' %}<span class="badge badge-ok">فلگ‌ها ثبت شد</span>
+          {% else %}<span class="badge badge-warn">پیش‌نمایش</span>{% endif %}
+        </td>
+        <td>{{ b.created_at | jdt('%Y-%m-%d %H:%M') }}</td>
+        <td><a class="btn btn-ghost btn-sm" href="{{ url_for('admin.reconciliation_batch', bid=b.id) }}">مشاهده</a></td>
+      </tr>
+      {% else %}
+      <tr><td colspan="7" class="muted-note">هنوز دسته‌ای ساخته نشده است.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

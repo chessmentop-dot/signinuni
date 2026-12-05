@@ -1,0 +1,113 @@
+{# مودال مشترک تأیید/رد سریع پرداخت — لیست ثبت‌نام‌ها و صفحهٔ تطبیق واریزی #}
+{# هیچ عملیاتی خودسرانه انجام نمی‌شود؛ ابتدا این پنجره باز می‌شود و پس از #}
+{# کلیک صریح ادمین روی دکمهٔ نهایی، درخواست ثبت می‌گردد. #}
+<div class="modal-backdrop" id="qr-backdrop" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="qr-title">
+    <h3 id="qr-title">—</h3>
+    <p class="modal-sub" id="qr-info">—</p>
+    <div class="modal-warn">هیچ تغییری به‌صورت خودکار اعمال نمی‌شود؛ عملیات فقط پس از کلیک روی دکمهٔ تأیید نهایی ثبت می‌گردد.</div>
+    <div class="form-field">
+      <label class="field-label" for="qr-note">توضیح بررسی (اختیاری)</label>
+      <textarea id="qr-note" rows="2" maxlength="500"></textarea>
+    </div>
+    <div class="btn-row">
+      <button type="button" class="btn btn-primary" id="qr-confirm">—</button>
+      <button type="button" class="btn btn-outline" id="qr-cancel">انصراف</button>
+    </div>
+    <div class="field-error" id="qr-error" hidden></div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var backdrop = document.getElementById('qr-backdrop');
+  var titleEl = document.getElementById('qr-title');
+  var infoEl = document.getElementById('qr-info');
+  var noteEl = document.getElementById('qr-note');
+  var confirmBtn = document.getElementById('qr-confirm');
+  var cancelBtn = document.getElementById('qr-cancel');
+  var errEl = document.getElementById('qr-error');
+  var currentRid = null, currentDecision = null, currentRow = null;
+
+  var TEXTS = {
+    approve: { title: 'تأیید پرداخت و صدور بلیت', btn: 'بله، تأیید کن',
+               cls: 'btn qr-approve',
+               warn: 'با تأیید، وضعیت پرداخت «تأییدشده» می‌شود و بلیت QR صادر می‌گردد.' },
+    reject:  { title: 'رد پرداخت', btn: 'بله، رد کن', cls: 'btn btn-danger',
+               warn: 'با رد، وضعیت پرداخت «ردشده» می‌شود و بلیت صادرشده (در صورت وجود) لغو می‌گردد.' }
+  };
+
+  function csrfToken() {
+    var m = document.querySelector('meta[name="csrf-token"]');
+    return m ? m.content : '';
+  }
+
+  function toast(msg, cls) {
+    var stack = document.querySelector('.toast-stack');
+    if (!stack) {
+      stack = document.createElement('div');
+      stack.className = 'toast-stack';
+      document.body.appendChild(stack);
+    }
+    var t = document.createElement('div');
+    t.className = 'toast alert alert-' + (cls || 'info');
+    t.textContent = msg;
+    stack.appendChild(t);
+    setTimeout(function () { t.remove(); }, 6000);
+  }
+
+  function openModal(btn) {
+    currentRid = btn.getAttribute('data-rid');
+    currentDecision = btn.getAttribute('data-decision');
+    currentRow = btn.closest('tr') || btn.closest('.qr-box') || null;
+    var t = TEXTS[currentDecision] || TEXTS.approve;
+    titleEl.textContent = t.title;
+    var parts = [btn.getAttribute('data-code') || '', btn.getAttribute('data-name') || ''];
+    if (btn.getAttribute('data-ref')) parts.push('سند: ' + btn.getAttribute('data-ref'));
+    infoEl.textContent = parts.filter(Boolean).join(' — ');
+    noteEl.value = '';
+    errEl.hidden = true;
+    errEl.textContent = '';
+    confirmBtn.textContent = t.btn;
+    confirmBtn.className = t.cls;
+    backdrop.hidden = false;
+  }
+
+  function closeModal() { backdrop.hidden = true; currentRid = null; currentDecision = null; }
+
+  Array.prototype.forEach.call(document.querySelectorAll('.js-quick-review'), function (btn) {
+    btn.addEventListener('click', function () { openModal(btn); });
+  });
+  cancelBtn.addEventListener('click', closeModal);
+  backdrop.addEventListener('click', function (e) { if (e.target === backdrop) closeModal(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeModal(); });
+
+  confirmBtn.addEventListener('click', function () {
+    confirmBtn.disabled = true;
+    fetch('/admin/registrations/' + encodeURIComponent(currentRid) + '/payment/ajax', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken() },
+      body: JSON.stringify({ decision: currentDecision, note: noteEl.value })
+    }).then(function (r) {
+      return r.json().then(function (j) { return { status: r.status, body: j }; },
+                           function () { return { status: r.status, body: null }; });
+    }).then(function (res) {
+      confirmBtn.disabled = false;
+      if (res.status >= 200 && res.status < 300 && res.body && res.body.ok) {
+        closeModal();
+        toast(res.body.message, 'success');
+        if (typeof window.qrOnSuccess === 'function') {
+          window.qrOnSuccess(currentRow, res.body);
+        }
+      } else {
+        errEl.textContent = (res.body && res.body.error) || 'خطا در انجام عملیات.';
+        errEl.hidden = false;
+      }
+    }).catch(function () {
+      confirmBtn.disabled = false;
+      errEl.textContent = 'خطای شبکه؛ دوباره تلاش کنید.';
+      errEl.hidden = false;
+    });
+  });
+})();
+</script>

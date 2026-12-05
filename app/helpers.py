@@ -7,7 +7,7 @@ import secrets
 import threading
 import time
 import uuid
-from datetime import datetime, timezone
+from datetime import date, datetime, time as dtime, timezone
 from zoneinfo import ZoneInfo
 
 import jdatetime
@@ -41,6 +41,12 @@ PAYMENT_LABELS = {
     'rejected': 'ردشده',
 }
 
+DOC_MATCH_LABELS = {
+    'match': 'تطبیق یافته',
+    'mismatch': 'عدم تطبیق',
+    'no_doc': 'بدون سند',
+}
+
 TICKET_LABELS = {
     'issued': 'صادرشده',
     'used': 'استفاده‌شده',
@@ -70,6 +76,9 @@ ACTION_LABELS = {
     'user_update': 'ویرایش کاربر',
     'user_delete': 'حذف کاربر',
     'export': 'دریافت خروجی',
+    'doc_match_upload': 'بارگذاری فایل تطبیق سند',
+    'doc_match_apply': 'ثبت فلگ‌های تطبیق سند',
+    'doc_match_discard': 'حذف دستهٔ تطبیق سند',
 }
 
 PHONE_RE = re.compile(r'^09\d{9}$')
@@ -79,6 +88,33 @@ DATE_RE = re.compile(r'^\d{4}-\d{2}-\d{2}$')
 FIELD_KEY_RE = re.compile(r'^f_[0-9a-zA-Z]{2,24}$')
 
 ALLOWED_UPLOAD_EXTS = {'png', 'jpg', 'jpeg', 'webp', 'pdf'}
+
+# ------------------------------------------------------------------ تطبیق شماره سند
+_FA_DIGITS = str.maketrans('۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩', '01234567890123456789')
+_DOC_NOISE_RE = re.compile(r'[^0-9A-Za-z]+')
+DOC_TOKEN_MIN_LEN = 3     # سند با fewer از ۳ کاراکتر برای مقایسه پذیرفته نمی‌شود
+DOC_TOKEN_MAX_LEN = 100
+
+
+def normalize_doc_number(value):
+    """یک‌سان‌سازی شماره سند برای مقایسهٔ منصفانه.
+
+    ارقام فارسی/عربی به لاتین تبدیل و جداکننده‌ها (فاصله، خط تیره، اسلش و …)
+    حذف می‌شوند. مقدار datetime/date اکسل (ستون تاریخ) سند نیست و رد می‌شود.
+    خروجی: رشتهٔ نرمال‌شده یا '' اگر قابل استفاده نباشد.
+    """
+    if value is None or isinstance(value, bool):
+        return ''
+    if isinstance(value, (datetime, date, dtime)):
+        return ''
+    if isinstance(value, float):
+        value = int(value) if value.is_integer() else value
+    s = _DOC_NOISE_RE.sub('', str(value).translate(_FA_DIGITS))
+    if not s or not any(c.isdigit() for c in s):
+        return ''
+    if len(s) < DOC_TOKEN_MIN_LEN or len(s) > DOC_TOKEN_MAX_LEN:
+        return ''
+    return s
 
 
 # ------------------------------------------------------------------ زمان

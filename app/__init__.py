@@ -31,6 +31,37 @@ def _load_secret_key(data_dir):
     return key
 
 
+def _ensure_sqlite_columns():
+    """مهاجرت سبک و تکرارپذیر برای دیتابیس‌های موجود.
+
+    db.create_all فقط «جدول» جدید می‌سازد و ستون جدید به جدول موجود اضافه
+    نمی‌کند؛ پس ستون‌های افزوده‌شده در به‌روزرسانی‌ها اینجا با ALTER TABLE
+    (فقط در صورت نبود) اضافه می‌شوند تا دیتابیسِ در حال کار آسیب نبیند.
+    """
+    needed = {
+        'registrations': [
+            ('doc_match_status',
+             "ALTER TABLE registrations ADD COLUMN doc_match_status VARCHAR(20) NOT NULL DEFAULT ''"),
+            ('doc_match_batch_id',
+             'ALTER TABLE registrations ADD COLUMN doc_match_batch_id INTEGER'),
+            ('doc_match_at',
+             'ALTER TABLE registrations ADD COLUMN doc_match_at DATETIME'),
+        ],
+    }
+    raw = db.engine.raw_connection()
+    try:
+        cur = raw.cursor()
+        for table, columns in needed.items():
+            cur.execute(f'PRAGMA table_info({table})')
+            existing = {row[1] for row in cur.fetchall()}
+            for name, ddl in columns:
+                if name not in existing:
+                    cur.execute(ddl)
+        raw.commit()
+    finally:
+        raw.close()
+
+
 def create_app():
     base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     data_dir = os.environ.get('DATA_DIR', os.path.join(base_dir, 'data'))
@@ -73,6 +104,7 @@ def create_app():
             cur.close()
 
         db.create_all()
+        _ensure_sqlite_columns()
 
     # ----------------------------------------------------------- CSRF
     @app.before_request

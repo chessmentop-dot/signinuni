@@ -22,6 +22,15 @@ PAYMENT_PENDING = 'pending'
 PAYMENT_APPROVED = 'approved'
 PAYMENT_REJECTED = 'rejected'
 
+# وضعیت تطبیق شماره سند با فایل واریزی ادمین — فقط با تأیید صریح ادمین نوشته می‌شود
+DOC_MATCH_NONE = ''
+DOC_MATCH_OK = 'match'
+DOC_MATCH_MISMATCH = 'mismatch'
+DOC_MATCH_NODOC = 'no_doc'
+
+RECON_PREVIEW = 'preview'
+RECON_APPLIED = 'applied'
+
 TICKET_ISSUED = 'issued'
 TICKET_USED = 'used'
 TICKET_CANCELLED = 'cancelled'
@@ -179,6 +188,10 @@ class Registration(db.Model):
     payment_note = db.Column(db.String(500), default='')
     reviewed_by_id = db.Column(db.Integer, db.ForeignKey('users.id'))
     reviewed_at = db.Column(db.DateTime)
+    # فلگ تطبیق سند (مقادیر DOC_MATCH_*) — بدون FK تا حذف دستهٔ تطبیق مشکلی نسازد
+    doc_match_status = db.Column(db.String(20), nullable=False, default=DOC_MATCH_NONE)
+    doc_match_batch_id = db.Column(db.Integer)
+    doc_match_at = db.Column(db.DateTime)
     is_cancelled = db.Column(db.Boolean, nullable=False, default=False)
     created_ip = db.Column(db.String(64), default='')
     created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
@@ -231,6 +244,33 @@ class AuditLog(db.Model):
             return json.loads(self.details_json)
         except Exception:
             return {}
+
+
+class ReconciliationBatch(db.Model):
+    """دستهٔ تطبیق شماره سندهای واریزی ادمین با شماره سندهای ثبت‌نام‌ها.
+
+    آپلود فایل فقط یک دستهٔ «پیش‌نمایش» می‌سازد و هیچ تغییری روی ثبت‌نام‌ها
+    اعمال نمی‌کند؛ نوشتن فلگ‌ها فقط با تأیید صریح ادمین (endpoint apply)
+    انجام می‌شود و هیچ پرداختی به‌صورت خودکار تأیید یا رد نمی‌شود.
+    """
+    __tablename__ = 'reconciliation_batches'
+
+    id = db.Column(db.Integer, primary_key=True)
+    filename = db.Column(db.String(200), default='')
+    event_id = db.Column(db.Integer, default=0)   # 0 = همه مراسم‌ها
+    numbers_json = db.Column(db.Text, nullable=False, default='[]')
+    numbers_count = db.Column(db.Integer, nullable=False, default=0)
+    status = db.Column(db.String(16), nullable=False, default=RECON_PREVIEW)
+    created_by_id = db.Column(db.Integer, db.ForeignKey('users.id'))
+    created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
+    applied_at = db.Column(db.DateTime)
+
+    @property
+    def event(self):
+        """مراسم محدودهٔ تطبیق (بدون relationship — event_id بدون FK تا حذف مراسم/دسته مشکلی نسازد)."""
+        if not self.event_id:
+            return None
+        return db.session.get(Event, self.event_id)
 
 
 class ScanLog(db.Model):
