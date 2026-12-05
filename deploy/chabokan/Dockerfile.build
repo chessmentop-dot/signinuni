@@ -1,0 +1,53 @@
+# ============================================================
+# Dockerfile مخصوص استقرار SigninUni روی چابکان (بیلد از مخزن)
+#
+# ▶ روش استفاده: محتوای همین فایل را در فیلد Dockerfile پنل چابکان
+#   بگذارید (سرویس متصل به مخزن) و سرویس را «ری‌استارت» کنید تا بیلد اجرا شود.
+#
+# نکته‌های حیاتی:
+#   • دیسکِ ماندگار چابکان حتماً باید روی مسیر /data سوار شود — دیتابیس،
+#     کلید رمز و فایل‌های آپلودی همه در همین مسیر ماندگار می‌شوند و با
+#     ری‌استارت از دست نمی‌روند.
+#   • دامنهٔ پیش‌فرض چابکان به پورت 80 اشاره می‌کند؛ پس PORT=80 دست نزنید.
+#     (جایگزین: پورت سرویس را در پنل به 8000 تغییر دهید و USER root را
+#     به USER signin تغییر دهید.)
+#   • بیلد سبک است (فقط pip install) و به ایمیج GHCR یا لاگین نیاز ندارد.
+#   • جداول دیتابیس در اولین بوت به‌صورت خودکار ساخته می‌شوند؛ Migration
+#     و انتخاب اسکیما لازم نیست.
+#   • هیچ رازی داخل این فایل نیست: SECRET_KEY در اولین بوت ساخته و در
+#     /data/secret_key (سطح دسترسی 0600 روی دیسک ماندگار) ذخیره می‌شود.
+#   • ⚠️ PUBLIC_BASE_URL را حتماً با دامنه واقعی سرویس چابکان تنظیم کنید
+#     (بهتر است از بخش «متغیرهای محیطی پنل» بدهید نه داخل این فایل) —
+#     این نشانی داخل QR بلیت‌ها قرار می‌گیرد.
+# ============================================================
+
+FROM python:3.12-slim
+
+# ── پورت و مسیرهای دیسک ماندگار ──
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PORT=80 \
+    DATA_DIR=/data \
+    DATABASE_PATH=/data/signinuni.db \
+    UPLOAD_DIR=/data/uploads
+
+WORKDIR /app
+
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+COPY . .
+
+RUN addgroup --system signin \
+    && adduser --system --ingroup signin signin \
+    && chmod +x /app/entrypoint.sh
+
+# برای bind شدن روی پورت 80 و نوشتن روی دیسک ماندگار چابکان، کانتینر با root اجرا می‌شود
+USER root
+
+EXPOSE 80
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
+  CMD python -c "import urllib.request, os, sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:' + os.environ.get('PORT', '80') + '/health', timeout=4).status == 200 else 1)"
+
+ENTRYPOINT ["/app/entrypoint.sh"]
