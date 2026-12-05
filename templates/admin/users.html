@@ -1,0 +1,77 @@
+{% extends 'base.html' %}
+{% from '_macros.html' import csrf_input %}
+{% block title %}کاربران سامانه — {{ config['APP_NAME'] }}{% endblock %}
+{% block content %}
+<h1 class="page-title">مدیریت کاربران</h1>
+
+<div class="detail-card">
+  <h2 class="section-title">ایجاد کاربر جدید</h2>
+  <form method="post" action="{{ url_for('admin.users_create') }}" class="form-grid">
+    {{ csrf_input() }}
+    <div class="form-field">
+      <label class="field-label">نام کاربری (انگلیسی)</label>
+      <input type="text" name="username" required pattern="[a-zA-Z0-9_]{3,32}">
+    </div>
+    <div class="form-field">
+      <label class="field-label">نام کامل</label>
+      <input type="text" name="name" required>
+    </div>
+    <div class="form-field">
+      <label class="field-label">نقش</label>
+      <select name="role" required>
+        <option value="operator">مسئول ورودی (اسکن)</option>
+        <option value="admin">مدیر</option>
+        <option value="super_admin">مدیر ارشد</option>
+      </select>
+    </div>
+    <div class="form-field">
+      <label class="field-label">گذرواژه (حداقل ۸ کاراکتر)</label>
+      <input type="password" name="password" required minlength="8" autocomplete="new-password">
+    </div>
+    <div class="form-field form-submit-cell">
+      <button type="submit" class="btn btn-primary">ایجاد کاربر</button>
+    </div>
+  </form>
+</div>
+
+<div class="table-wrap">
+  <table class="data-table">
+    <thead><tr><th>نام کاربری</th><th>نام</th><th>نقش</th><th>فعال</th><th>تاریخ ایجاد</th><th>عملیات</th></tr></thead>
+    <tbody>
+      {% for u in users %}
+        <tr>
+          <td><strong>{{ u.username }}</strong></td>
+          <td>{{ u.name }}</td>
+          <td>
+            {% if u.id == g.user.id %}
+              {{ 'مدیر ارشد' if u.role == 'super_admin' else ('مدیر' if u.role == 'admin' else 'مسئول ورودی') }}
+            {% else %}
+              <form method="post" action="{{ url_for('admin.users_update', uid=u.id) }}" class="inline-form user-edit-form">
+                {{ csrf_input() }}
+                <select name="role" class="sm-select">
+                  <option value="operator" {{ 'selected' if u.role == 'operator' }}>مسئول ورودی</option>
+                  <option value="admin" {{ 'selected' if u.role == 'admin' }}>مدیر</option>
+                  <option value="super_admin" {{ 'selected' if u.role == 'super_admin' }}>مدیر ارشد</option>
+                </select>
+                <label class="choice"><input type="checkbox" name="is_active" {{ 'checked' if u.is_active }}> فعال</label>
+                <input type="password" name="password" class="sm-input" placeholder="گذرواژه جدید (اختیاری)" autocomplete="new-password">
+                <button class="btn btn-ghost btn-sm">ذخیره</button>
+              </form>
+            {% endif %}
+          </td>
+          <td>{% if u.is_active %}<span class="badge badge-ok">فعال</span>{% else %}<span class="badge badge-muted">غیرفعال</span>{% endif %}</td>
+          <td>{{ u.created_at | jdt('%Y-%m-%d') }}</td>
+          <td>
+            {% if u.id != g.user.id %}
+              <form method="post" action="{{ url_for('admin.users_delete', uid=u.id) }}" class="inline-form"
+                    onsubmit="return confirm('این کاربر حذف شود؟')">
+                {{ csrf_input() }}<button class="btn btn-danger btn-sm">حذف</button>
+              </form>
+            {% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

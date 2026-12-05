@@ -1,0 +1,57 @@
+{% extends 'base.html' %}
+{% block title %}مراسم‌ها — {{ config['APP_NAME'] }}{% endblock %}
+{% block content %}
+<div class="page-head-row">
+  <h1 class="page-title">مدیریت مراسم‌ها</h1>
+  <a class="btn btn-primary" href="{{ url_for('admin.event_new') }}">＋ مراسم جدید</a>
+</div>
+
+<div class="table-wrap">
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th>عنوان</th><th>برگزاری</th><th>ظرفیت / ورودی</th><th>ثبت‌نام‌ها</th>
+        <th>فرم فعال</th><th>وضعیت</th><th>عملیات</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for ev in events %}
+        <tr>
+          <td><strong>{{ ev.title }}</strong>{% if ev.location %}<div class="muted-note">{{ ev.location }}</div>{% endif %}</td>
+          <td>{{ ev.event_date | jdt('%Y-%m-%d') if ev.event_date else '—' }}</td>
+          <td>
+            {% if ev.capacity %}{{ ev.used_count }} / {{ ev.capacity }}
+            {% else %}{{ ev.used_count }} ورودی{% endif %}
+          </td>
+          <td>{{ ev.reg_count }}</td>
+          <td>
+            {% set f = ev.active_form %}
+            {% if f %}
+              نسخه {{ f.version }} — <a href="{{ url_for('admin.form_builder', eid=ev.id) }}">ویرایش فرم</a>
+            {% else %}
+              <a class="btn btn-outline btn-sm" href="{{ url_for('admin.form_builder', eid=ev.id) }}">ساخت فرم</a>
+            {% endif %}
+          </td>
+          <td>{% if ev.is_active %}<span class="badge badge-ok">فعال</span>{% else %}<span class="badge badge-muted">غیرفعال</span>{% endif %}</td>
+          <td class="actions-cell">
+            <a class="btn btn-ghost btn-sm" href="{{ url_for('admin.event_edit', eid=ev.id) }}">ویرایش</a>
+            <a class="btn btn-ghost btn-sm" href="{{ url_for('admin.registrations', event_id=ev.id) }}">ثبت‌نام‌ها</a>
+            <a class="btn btn-ghost btn-sm" href="{{ url_for('public.event_page', eid=ev.id) }}" target="_blank">صفحه عمومی</a>
+            <form method="post" action="{{ url_for('admin.event_toggle', eid=ev.id) }}" class="inline-form">
+              {% from '_macros.html' import csrf_input %}{{ csrf_input() }}
+              <button class="btn btn-ghost btn-sm">{{ 'غیرفعال‌سازی' if ev.is_active else 'فعال‌سازی' }}</button>
+            </form>
+            <form method="post" action="{{ url_for('admin.event_delete', eid=ev.id) }}" class="inline-form"
+                  onsubmit="return confirm('این مراسم حذف شود؟ (فقط در صورت خالی بودن)')">
+              {{ csrf_input() }}
+              <button class="btn btn-danger btn-sm">حذف</button>
+            </form>
+          </td>
+        </tr>
+      {% else %}
+        <tr><td colspan="7" class="muted-note">هنوز مراسمی ساخته نشده است. با دکمه «مراسم جدید» شروع کنید.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

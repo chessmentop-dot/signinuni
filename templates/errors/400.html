@@ -1,0 +1,8 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="auth-card">
+  <h1 class="auth-title">درخواست نامعتبر</h1>
+  <p class="auth-sub">{{ message or 'درخواست ارسالی معتبر نیست.' }}</p>
+  <a class="btn btn-outline" href="{{ request.referrer or url_for('public.home') }}">بازگشت</a>
+</div>
+{% endblock %}

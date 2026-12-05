@@ -1,0 +1,78 @@
+{% extends 'base.html' %}
+{% from '_macros.html' import ticket_badge, csrf_input %}
+{% block title %}بلیت‌ها — {{ config['APP_NAME'] }}{% endblock %}
+{% block content %}
+<h1 class="page-title">مدیریت بلیت‌ها</h1>
+
+<form method="get" class="filter-bar">
+  <select name="event_id">
+    <option value="">همه مراسم‌ها</option>
+    {% for ev in events %}
+      <option value="{{ ev.id }}" {{ 'selected' if args.get('event_id') == ev.id|string }}>{{ ev.title | truncate(40) }}</option>
+    {% endfor %}
+  </select>
+  <select name="status">
+    <option value="all" {{ 'selected' if args.get('status', 'all') == 'all' }}>همه وضعیت‌ها</option>
+    <option value="issued" {{ 'selected' if args.get('status') == 'issued' }}>صادرشده</option>
+    <option value="used" {{ 'selected' if args.get('status') == 'used' }}>استفاده‌شده</option>
+    <option value="cancelled" {{ 'selected' if args.get('status') == 'cancelled' }}>لغوشده</option>
+  </select>
+  <button type="submit" class="btn btn-primary btn-sm">اعمال</button>
+</form>
+
+<div class="page-head-row">
+  <a class="btn btn-outline btn-sm" href="{{ url_for('admin.tickets_zip', **args) if args.get('event_id') else '#' }}"
+     {% if not args.get('event_id') %}onclick="alert('برای دانلود دسته‌جمعی ابتدا یک مراسم را فیلتر کنید.'); return false;"{% endif %}>
+    ⬇️ دانلود دسته‌جمعی QR (ZIP)
+  </a>
+</div>
+
+<div class="table-wrap">
+  <table class="data-table">
+    <thead>
+      <tr><th>کد بلیت</th><th>ثبت‌نام</th><th>نام</th><th>مراسم</th><th>وضعیت</th><th>صدور</th><th>ورود</th><th>عملیات</th></tr>
+    </thead>
+    <tbody>
+      {% for t in pagination.items %}
+        <tr>
+          <td><strong>{{ t.code }}</strong></td>
+          <td>{{ t.registration.code }}</td>
+          <td>{{ t.registration.display_name or '—' }}</td>
+          <td>{{ t.registration.event.title | truncate(22) }}</td>
+          <td>{{ ticket_badge(t.status) }}</td>
+          <td>{{ t.issued_at | jdt('%Y-%m-%d %H:%M') }}</td>
+          <td>{{ t.used_at | jdt('%Y-%m-%d %H:%M') if t.used_at else '—' }}</td>
+          <td class="actions-cell">
+            {% if t.status != 'cancelled' and not t.registration.is_cancelled %}
+              <form method="post" action="{{ url_for('admin.ticket_reissue', tid=t.id) }}" class="inline-form"
+                    onsubmit="return confirm('بلیت با توکن تازه صادر مجدد شود؟')">
+                {{ csrf_input() }}<button class="btn btn-warn btn-sm">صدور مجدد</button>
+              </form>
+              <form method="post" action="{{ url_for('admin.ticket_cancel', tid=t.id) }}" class="inline-form"
+                    onsubmit="return confirm('بلیت لغو شود؟')">
+                {{ csrf_input() }}<button class="btn btn-danger btn-sm">لغو</button>
+              </form>
+            {% else %}
+              <span class="muted-note">—</span>
+            {% endif %}
+          </td>
+        </tr>
+      {% else %}
+        <tr><td colspan="8" class="muted-note">بلیتی مطابق فیلترها یافت نشد.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+{% if pagination.pages > 1 %}
+  <div class="pagination">
+    {% if pagination.has_prev %}
+      <a class="btn btn-outline btn-sm" href="{{ url_for('admin.tickets', page=pagination.prev_num, **args) }}">قبلی</a>
+    {% endif %}
+    <span>صفحه {{ pagination.page }} از {{ pagination.pages }} (مجموع {{ pagination.total }})</span>
+    {% if pagination.has_next %}
+      <a class="btn btn-outline btn-sm" href="{{ url_for('admin.tickets', page=pagination.next_num, **args) }}">بعدی</a>
+    {% endif %}
+  </div>
+{% endif %}
+{% endblock %}

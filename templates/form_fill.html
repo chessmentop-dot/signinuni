@@ -1,0 +1,33 @@
+{% extends 'base.html' %}
+{% block title %}ثبت‌نام: {{ form.title }} — {{ config['APP_NAME'] }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <a class="back-link" href="{{ url_for('public.event_page', eid=event.id) }}">→ بازگشت به صفحه مراسم</a>
+</div>
+
+<div class="detail-card form-fill-card">
+  <h1 class="detail-title">{{ form.title }}</h1>
+  {% if form.description %}<div class="detail-desc">{{ form.description }}</div>{% endif %}
+  {% if form.image_path and form.image_path.endswith(('.png', '.jpg', '.jpeg', '.webp')) %}
+    <img class="detail-img" src="{{ url_for('public.uploads', name=form.image_path) }}" alt="">
+  {% endif %}
+
+  {% if errors.get('__all__') %}
+    <div class="alert alert-error">{{ errors['__all__'] }}</div>
+  {% endif %}
+
+  <form method="post" enctype="multipart/form-data" action="{{ url_for('public.register', eid=event.id) }}" class="dynamic-form">
+    {% from '_macros.html' import csrf_input, render_field %}
+    {{ csrf_input() }}
+    {% for f in form.active_fields() %}
+      {{ render_field(f, values.get(f['key'], ''), errors.get(f['key'])) }}
+    {% endfor %}
+
+    <div class="submit-note">
+      با ثبت این فرم، اطلاعات شما در سامانه ذخیره می‌شود و پس از بررسی شماره سند پرداخت
+      توسط مسئولان، بلیت QR اختصاصی برای شما صادر خواهد شد.
+    </div>
+    <button type="submit" class="btn btn-primary btn-lg btn-block">ثبت اطلاعات و دریافت کد پیگیری</button>
+  </form>
+</div>
+{% endblock %}

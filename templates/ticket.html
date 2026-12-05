@@ -1,0 +1,28 @@
+{% extends 'base.html' %}
+{% block title %}بلیت {{ reg.code }} — {{ config['APP_NAME'] }}{% endblock %}
+{% block bodyclass %}ticket-page{% endblock %}
+{% block content %}
+<div class="ticket-card" id="ticket-card">
+  <div class="ticket-head">
+    <div class="ticket-org">SigninUni</div>
+    <h1 class="ticket-title">{{ reg.event.title }}</h1>
+  </div>
+  <div class="ticket-body">
+    <img class="ticket-qr" src="{{ url_for('public.qr_png', access_token=reg.access_token) }}"
+         alt="کد QR بلیت" width="260" height="260">
+    <div class="ticket-info">
+      <div class="ticket-name">{{ reg.display_name or 'ثبت‌نام‌کننده' }}</div>
+      <div class="ticket-code">کد ثبت‌نام: {{ reg.code }} — بلیت: {{ ticket.code }}</div>
+      <div class="ticket-note">در ورودی مراسمی، این QR را برای اسکن نشان دهید.</div>
+      {% if ticket.status == 'used' %}
+        <div class="alert alert-warn">این بلیت استفاده شده ({{ ticket.used_at | jdt('%Y-%m-%d %H:%M') }}).</div>
+      {% endif %}
+    </div>
+  </div>
+  <div class="ticket-foot no-print">
+    <a class="btn btn-primary" href="{{ url_for('public.qr_png', access_token=reg.access_token) }}" download="ticket-{{ reg.code }}.png">⬇️ دانلود تصویر QR</a>
+    <button type="button" class="btn btn-outline" onclick="window.print()">🖨️ چاپ بلیت</button>
+    <a class="btn btn-ghost" href="{{ url_for('public.status_page', access_token=reg.access_token) }}">وضعیت ثبت‌نام</a>
+  </div>
+</div>
+{% endblock %}

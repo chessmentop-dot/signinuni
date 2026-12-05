@@ -1,0 +1,27 @@
+{% extends 'base.html' %}
+{% block title %}ثبت‌نام انجام شد — {{ config['APP_NAME'] }}{% endblock %}
+{% block content %}
+<div class="success-card">
+  <div class="success-icon">✅</div>
+  <h1 class="auth-title">{{ form.success_message or 'ثبت‌نام شما با موفقیت انجام شد.' }}</h1>
+  <p class="auth-sub">وضعیت فعلی: <strong>در انتظار بررسی پرداخت</strong></p>
+
+  <div class="tracking-box">
+    <div class="tracking-label">کد پیگیری ثبت‌نام</div>
+    <div class="tracking-code" id="tracking-code">{{ reg.code }}</div>
+    <button type="button" class="btn btn-outline btn-sm" onclick="navigator.clipboard.writeText(document.getElementById('tracking-code').textContent)">کپی کد</button>
+  </div>
+
+  <div class="alert alert-warn">
+    ثبت‌نام به‌تنهایی به معنی تأیید پرداخت نیست. پس از بررسی شماره سند توسط مسئولان،
+    وضعیت شما به «تأییدشده» تغییر می‌کند و بلیت QR در همین لینک فعال می‌شود.
+  </div>
+
+  <div class="success-actions">
+    <a class="btn btn-primary" href="{{ url_for('public.status_page', access_token=reg.access_token) }}">مشاهده وضعیت ثبت‌نام</a>
+    <a class="btn btn-outline" href="{{ url_for('public.home') }}">مراسم‌های دیگر</a>
+  </div>
+  <p class="auth-note">⚠️ لینک وضعیت را ذخیره کنید؛ برای مشاهده بلیت پس از صدور، به همان لینک نیاز دارید.
+     همچنین می‌توانید با کد پیگیری و شماره موبایل از صفحه «پیگیری ثبت‌نام» وارد شوید.</p>
+</div>
+{% endblock %}

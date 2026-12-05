@@ -1,0 +1,121 @@
+{% extends 'base.html' %}
+{% from '_macros.html' import payment_badge, ticket_badge, csrf_input %}
+{% block title %}ثبت‌نام {{ reg.code }} — {{ config['APP_NAME'] }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <a class="back-link" href="{{ url_for('admin.registrations') }}">→ بازگشت به ثبت‌نام‌ها</a>
+</div>
+
+<div class="detail-card">
+  <div class="page-head-row">
+    <h1 class="page-title">ثبت‌نام {{ reg.code }}</h1>
+    <div>
+      {{ payment_badge(reg.payment_status) }}
+      {% if reg.is_cancelled %}<span class="badge badge-danger">ثبت‌نام لغوشده</span>{% endif %}
+    </div>
+  </div>
+
+  <div class="detail-grid">
+    <div>
+      <h2 class="section-title">اطلاعات ثبت‌نام</h2>
+      <table class="kv-table">
+        <tr><th>مراسم</th><td>{{ reg.event.title }}</td></tr>
+        <tr><th>فرم / نسخه</th><td>{{ reg.form.title }} (v{{ reg.form_version }})</td></tr>
+        <tr><th>نام</th><td>{{ reg.display_name or '—' }}</td></tr>
+        <tr><th>موبایل</th><td>{{ reg.participant_mobile or '—' }}</td></tr>
+        <tr><th>شماره سند پرداخت</th><td><strong>{{ reg.payment_ref or '—' }}</strong></td></tr>
+        <tr><th>تاریخ ثبت</th><td>{{ reg.created_at | jdt('%Y-%m-%d %H:%M') }}</td></tr>
+        <tr><th>IP ثبت</th><td>{{ reg.created_ip or '—' }}</td></tr>
+        <tr><th>لینک وضعیت کاربر</th><td><a href="{{ url_for('public.status_page', access_token=reg.access_token) }}" target="_blank">مشاهده صفحه وضعیت</a></td></tr>
+      </table>
+
+      <h2 class="section-title">پاسخ‌های فرم</h2>
+      <table class="kv-table">
+        {% for a in answers %}
+          <tr><th>{{ a.label }}</th>
+            <td>
+              {% if a.file %}<a href="{{ url_for('public.uploads', name=a.value) }}" target="_blank">فایل ارسال‌شده</a>
+              {% else %}{{ a.value }}{% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+      </table>
+    </div>
+
+    <div>
+      <h2 class="section-title">بررسی پرداخت</h2>
+      {% if not reg.is_cancelled %}
+        <form method="post" action="{{ url_for('admin.payment_review', rid=reg.id) }}" class="review-form">
+          {{ csrf_input() }}
+          <div class="form-field">
+            <label class="field-label">توضیح بررسی (علت رد یا یادداشت)</label>
+            <textarea name="note" rows="2" maxlength="500">{{ reg.payment_note }}</textarea>
+          </div>
+          <div class="btn-row">
+            <button type="submit" name="decision" value="approve" class="btn btn-primary"
+                    onclick="return confirm('پرداخت تأیید و بلیت QR صادر شود؟')">✓ تأیید پرداخت و صدور بلیت</button>
+            <button type="submit" name="decision" value="reject" class="btn btn-danger"
+                    onclick="return confirm('پرداخت رد شود؟')">✗ رد پرداخت</button>
+          </div>
+        </form>
+        {% if reg.payment_status == 'approved' %}
+          <div class="alert alert-info">پرداخت تأیید شده است. برای تغییر به «ردشده»، از دکمه رد استفاده کنید (بلیت موجود نیز لغو می‌شود).</div>
+        {% endif %}
+      {% else %}
+        <div class="alert alert-warn">این ثبت‌نام لغو شده است.</div>
+      {% endif %}
+
+      <h2 class="section-title">بلیت</h2>
+      {% if reg.ticket %}
+        <table class="kv-table">
+          <tr><th>کد بلیت</th><td><strong>{{ reg.ticket.code }}</strong></td></tr>
+          <tr><th>وضعیت</th><td>{{ ticket_badge(reg.ticket.status) }}</td></tr>
+          <tr><th>تاریخ صدور</th><td>{{ reg.ticket.issued_at | jdt('%Y-%m-%d %H:%M') }}</td></tr>
+          {% if reg.ticket.used_at %}<tr><th>زمان ورود</th><td>{{ reg.ticket.used_at | jdt('%Y-%m-%d %H:%M') }}</td></tr>{% endif %}
+          <tr><th>QR بلیت</th><td><img class="qr-thumb" src="{{ url_for('public.qr_png', access_token=reg.access_token) }}" alt="QR"></td></tr>
+        </table>
+        {% if not reg.is_cancelled %}
+          <div class="btn-row">
+            <a class="btn btn-outline btn-sm" href="{{ url_for('public.ticket_page', access_token=reg.access_token) }}" target="_blank">مشاهده بلیت کاربر</a>
+            <form method="post" action="{{ url_for('admin.ticket_reissue', tid=reg.ticket.id) }}" class="inline-form"
+                  onsubmit="return confirm('بلیت جدید با توکن تازه صادر شود؟ بلیت قبلی باطل می‌شود.')">
+              {{ csrf_input() }}<button class="btn btn-warn btn-sm">صدور مجدد بلیت</button>
+            </form>
+            <form method="post" action="{{ url_for('admin.ticket_cancel', tid=reg.ticket.id) }}" class="inline-form"
+                  onsubmit="return confirm('بلیت لغو شود؟')">
+              {{ csrf_input() }}<button class="btn btn-danger btn-sm">لغو بلیت</button>
+            </form>
+          </div>
+        {% endif %}
+      {% else %}
+        <p class="muted-note">هنوز بلیتی صادر نشده است. پس از تأیید پرداخت، بلیت به‌صورت خودکار صادر می‌شود.</p>
+      {% endif %}
+
+      {% if not reg.is_cancelled %}
+        <h2 class="section-title">عملیات ثبت‌نام</h2>
+        <div class="btn-row">
+          <a class="btn btn-outline btn-sm" href="{{ url_for('admin.registration_edit', rid=reg.id) }}">✏️ ویرایش اطلاعات</a>
+          <form method="post" action="{{ url_for('admin.registration_cancel', rid=reg.id) }}" class="inline-form"
+                onsubmit="return confirm('ثبت‌نام لغو شود؟ این عملیات در سوابق ثبت می‌شود.')">
+            {{ csrf_input() }}<button class="btn btn-danger btn-sm">لغو ثبت‌نام</button>
+          </form>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <h2 class="section-title">سابقه عملیات این ثبت‌نام</h2>
+  <ul class="history-list">
+    {% for h in history %}
+      <li>
+        <span class="history-time">{{ h.created_at | jdt('%Y-%m-%d %H:%M') }}</span>
+        <span class="history-action">{{ actions.get(h.action, h.action) if actions is defined else h.action }}</span>
+        <span class="history-actor">{{ h.actor_name }}</span>
+        {% if h.details %}<span class="history-details">{{ h.details | tojson | safe }}</span>{% endif %}
+      </li>
+    {% else %}
+      <li class="muted-note">سابقه‌ای ثبت نشده است.</li>
+    {% endfor %}
+  </ul>
+</div>
+{% endblock %}

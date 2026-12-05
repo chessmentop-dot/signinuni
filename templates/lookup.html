@@ -1,0 +1,21 @@
+{% extends 'base.html' %}
+{% block title %}پیگیری ثبت‌نام — {{ config['APP_NAME'] }}{% endblock %}
+{% block content %}
+<div class="auth-card">
+  <h1 class="auth-title">پیگیری ثبت‌نام</h1>
+  <p class="auth-sub">کد پیگیری و شماره موبایلی که هنگام ثبت‌نام وارد کرده‌اید را بدهید.</p>
+  {% if error %}<div class="alert alert-error">{{ error }}</div>{% endif %}
+  <form method="post">
+    {% from '_macros.html' import csrf_input %}{{ csrf_input() }}
+    <div class="form-field">
+      <label class="field-label" for="code">کد پیگیری (RG-…)</label>
+      <input type="text" id="code" name="code" required placeholder="RG-XXXXXXXX" autocomplete="off">
+    </div>
+    <div class="form-field">
+      <label class="field-label" for="mobile">شماره موبایل</label>
+      <input type="tel" id="mobile" name="mobile" required placeholder="09xxxxxxxxx" inputmode="numeric">
+    </div>
+    <button type="submit" class="btn btn-primary btn-block">مشاهده وضعیت</button>
+  </form>
+</div>
+{% endblock %}

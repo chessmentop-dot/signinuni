@@ -1,0 +1,22 @@
+{% extends 'base.html' %}
+{% block title %}ورود به سامانه — {{ config['APP_NAME'] }}{% endblock %}
+{% block content %}
+<div class="auth-card">
+  <h1 class="auth-title">ورود به سامانه</h1>
+  <p class="auth-sub">پنل مدیریت، بررسی پرداخت‌ها و اسکن بلیت‌ها</p>
+  {% if error %}<div class="alert alert-error">{{ error }}</div>{% endif %}
+  <form method="post" action="{{ url_for('auth.login', next=request.args.get('next', '')) }}">
+    {% from '_macros.html' import csrf_input %}{{ csrf_input() }}
+    <div class="form-field">
+      <label class="field-label" for="username">نام کاربری</label>
+      <input type="text" id="username" name="username" required autocomplete="username" autofocus>
+    </div>
+    <div class="form-field">
+      <label class="field-label" for="password">گذرواژه</label>
+      <input type="password" id="password" name="password" required autocomplete="current-password">
+    </div>
+    <button type="submit" class="btn btn-primary btn-block">ورود</button>
+  </form>
+  <p class="auth-note">اگر سامانه تازه نصب شده و هنوز مدیر ندارد، به صفحه <a href="{{ url_for('auth.setup') }}">راه‌اندازی اولیه</a> بروید.</p>
+</div>
+{% endblock %}

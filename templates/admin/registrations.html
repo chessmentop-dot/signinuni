@@ -1,0 +1,98 @@
+{% extends 'base.html' %}
+{% from '_macros.html' import payment_badge, ticket_badge %}
+{% block title %}ثبت‌نام‌ها — {{ config['APP_NAME'] }}{% endblock %}
+{% block content %}
+<h1 class="page-title">مدیریت ثبت‌نام‌ها</h1>
+
+<form method="get" class="filter-bar">
+  <input type="search" name="q" placeholder="جست‌وجو: نام، کد پیگیری، شماره سند، موبایل…" value="{{ args.get('q', '') }}">
+  <select name="event_id">
+    <option value="">همه مراسم‌ها</option>
+    {% for ev in events %}
+      <option value="{{ ev.id }}" {{ 'selected' if args.get('event_id') == ev.id|string }}>{{ ev.title | truncate(40) }}</option>
+    {% endfor %}
+  </select>
+  <select name="payment_status">
+    <option value="all" {{ 'selected' if args.get('payment_status', 'all') == 'all' }}>همه وضعیت‌های پرداخت</option>
+    <option value="pending" {{ 'selected' if args.get('payment_status') == 'pending' }}>در انتظار بررسی</option>
+    <option value="approved" {{ 'selected' if args.get('payment_status') == 'approved' }}>تأییدشده</option>
+    <option value="rejected" {{ 'selected' if args.get('payment_status') == 'rejected' }}>ردشده</option>
+  </select>
+  <select name="ticket_status">
+    <option value="all" {{ 'selected' if args.get('ticket_status', 'all') == 'all' }}>همه بلیت‌ها</option>
+    <option value="none" {{ 'selected' if args.get('ticket_status') == 'none' }}>بدون بلیت</option>
+    <option value="issued" {{ 'selected' if args.get('ticket_status') == 'issued' }}>بلیت صادرشده</option>
+    <option value="used" {{ 'selected' if args.get('ticket_status') == 'used' }}>بلیت استفاده‌شده</option>
+    <option value="cancelled" {{ 'selected' if args.get('ticket_status') == 'cancelled' }}>بلیت لغوشده</option>
+  </select>
+  <select name="cancelled">
+    <option value="all" {{ 'selected' if args.get('cancelled', 'all') == 'all' }}>همه ثبت‌نام‌ها</option>
+    <option value="0" {{ 'selected' if args.get('cancelled') == '0' }}>فعال</option>
+    <option value="1" {{ 'selected' if args.get('cancelled') == '1' }}>لغوشده</option>
+  </select>
+  <input type="hidden" name="sort" value="{{ args.get('sort', 'created_at') }}">
+  <input type="hidden" name="dir" value="{{ args.get('dir', 'desc') }}">
+  <button type="submit" class="btn btn-primary btn-sm">اعمال فیلتر</button>
+  <a class="btn btn-outline btn-sm" href="{{ url_for('admin.registration_manual') }}">＋ ثبت‌نام دستی</a>
+</form>
+
+{% set sort_dir = args.get('dir', 'desc') %}
+{% set new_dir = 'asc' if sort_dir == 'desc' else 'desc' %}
+
+<div class="page-head-row">
+  <div class="export-row">
+    <a class="btn btn-outline btn-sm" href="{{ url_for('admin.registrations_export', **args) }}">⬇️ خروجی Excel/CSV</a>
+    <a class="btn btn-outline btn-sm" href="{{ url_for('admin.registrations_print', **args) }}" target="_blank">🖨️ چاپ لیست</a>
+  </div>
+</div>
+
+<div class="table-wrap">
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th><a href="{{ url_for('admin.registrations', sort='code', dir=new_dir, **args_nosort) }}">کد پیگیری{% if args.get('sort') == 'code' %} {{ '↓' if sort_dir == 'desc' else '↑' }}{% endif %}</a></th>
+        <th><a href="{{ url_for('admin.registrations', sort='name', dir=new_dir, **args_nosort) }}">نام{% if args.get('sort') == 'name' %} {{ '↓' if sort_dir == 'desc' else '↑' }}{% endif %}</a></th>
+        <th>موبایل</th>
+        <th><a href="{{ url_for('admin.registrations', sort='ref', dir=new_dir, **args_nosort) }}">شماره سند{% if args.get('sort') == 'ref' %} {{ '↓' if sort_dir == 'desc' else '↑' }}{% endif %}</a></th>
+        <th>پرداخت</th>
+        <th>بلیت</th>
+        <th>مراسم</th>
+        <th><a href="{{ url_for('admin.registrations', sort='created_at', dir=new_dir, **args_nosort) }}">تاریخ ثبت{% if args.get('sort', 'created_at') == 'created_at' %} {{ '↓' if sort_dir == 'desc' else '↑' }}{% endif %}</a></th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for reg in pagination.items %}
+        <tr class="{{ 'row-cancelled' if reg.is_cancelled }}">
+          <td><strong>{{ reg.code }}</strong></td>
+          <td>{{ reg.display_name or '—' }}</td>
+          <td>{{ reg.participant_mobile or '—' }}</td>
+          <td>{{ reg.payment_ref or '—' }}</td>
+          <td>{{ payment_badge(reg.payment_status) }}</td>
+          <td>
+            {% if reg.ticket %}{{ ticket_badge(reg.ticket.status) }}
+            {% else %}<span class="badge badge-muted">—</span>{% endif %}
+          </td>
+          <td>{{ reg.event.title | truncate(22) }}</td>
+          <td>{{ reg.created_at | jdt('%Y-%m-%d %H:%M') }}</td>
+          <td><a class="btn btn-ghost btn-sm" href="{{ url_for('admin.registration_detail', rid=reg.id) }}">جزئیات</a></td>
+        </tr>
+      {% else %}
+        <tr><td colspan="9" class="muted-note">ثبت‌نامی مطابق فیلترها یافت نشد.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+{% if pagination.pages > 1 %}
+  <div class="pagination">
+    {% if pagination.has_prev %}
+      <a class="btn btn-outline btn-sm" href="{{ url_for('admin.registrations', page=pagination.prev_num, **args) }}">قبلی</a>
+    {% endif %}
+    <span>صفحه {{ pagination.page }} از {{ pagination.pages }} (مجموع {{ pagination.total }})</span>
+    {% if pagination.has_next %}
+      <a class="btn btn-outline btn-sm" href="{{ url_for('admin.registrations', page=pagination.next_num, **args) }}">بعدی</a>
+    {% endif %}
+  </div>
+{% endif %}
+{% endblock %}

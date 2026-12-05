@@ -1,0 +1,82 @@
+{% extends 'base.html' %}
+{% block title %}فرم‌ساز: {{ event.title }} — {{ config['APP_NAME'] }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <a class="back-link" href="{{ url_for('admin.events') }}">→ بازگشت به مراسم‌ها</a>
+</div>
+
+<div class="builder-layout" id="builder" data-event-id="{{ event.id }}">
+  <section class="builder-settings">
+    <h1 class="page-title">فرم‌ساز مراسم «{{ event.title }}»</h1>
+    <p class="muted-note">
+      {% if form %}نسخه فعلی: {{ form.version }} — تعداد ثبت‌نام‌های این نسخه: {{ form.registrations.count() }}.
+      در صورت ویرایش وقتی ثبت‌نام وجود داشته باشد، نسخه جدیدی ساخته می‌شود و اطلاعات ثبت‌نام‌های قبلی دست‌نخورده می‌ماند.
+      {% else %}هنوز فرمی برای این مراسم ساخته نشده است.{% endif %}
+    </p>
+
+    <div class="form-field">
+      <label class="field-label">عنوان فرم <span class="req">*</span></label>
+      <input type="text" id="f-title" value="{{ data.title }}">
+    </div>
+    <div class="form-field">
+      <label class="field-label">توضیحات فرم</label>
+      <textarea id="f-description" rows="2">{{ data.description }}</textarea>
+    </div>
+    <div class="form-field">
+      <label class="field-label">تصویر فرم</label>
+      <div class="manual-row">
+        <input type="file" id="f-image" accept=".png,.jpg,.jpeg,.webp">
+        <button type="button" class="btn btn-outline" id="f-image-upload">بارگذاری تصویر</button>
+      </div>
+      <div id="f-image-preview">
+        {% if data.image_path and data.image_path.endswith(('.png', '.jpg', '.jpeg', '.webp')) %}
+          <img src="{{ url_for('public.uploads', name=data.image_path) }}" class="img-preview" alt="">
+        {% endif %}
+      </div>
+    </div>
+    <div class="form-field">
+      <label class="field-label">پیام پس از ثبت‌نام</label>
+      <textarea id="f-success" rows="2">{{ data.success_message }}</textarea>
+    </div>
+    <div class="form-field">
+      <label class="field-label">مهلت ثبت‌نام (میلادی، وقت تهران — خالی = بدون مهلت)</label>
+      <input type="datetime-local" id="f-deadline" value="{{ data.deadline }}">
+    </div>
+    <label class="choice">
+      <input type="checkbox" id="f-dup-ref" {{ 'checked' if data.allow_duplicate_payment_ref }}>
+      <span>امکان استفاده مجدد از یک شماره سند پرداخت (به‌طور پیش‌فرض شماره سند تکراری پذیرفته نمی‌شود)</span>
+    </label>
+    <label class="choice">
+      <input type="checkbox" id="f-dup-mobile" {{ 'checked' if data.prevent_duplicate_mobile }}>
+      <span>جلوگیری از ثبت‌نام تکراری بر اساس شماره موبایل</span>
+    </label>
+
+    <h2 class="section-title">فیلدها — با کشیدن و رها کردن (Drag &amp; Drop) ترتیب را تغییر دهید</h2>
+    <div class="field-palette">
+      {% for t, label in TYPE_LABELS.items() %}
+        <button type="button" class="btn btn-outline btn-sm palette-btn" data-type="{{ t }}">＋ {{ label }}</button>
+      {% endfor %}
+    </div>
+    <ul id="field-list" class="field-list"></ul>
+
+    <div class="submit-row">
+      <button type="button" id="btn-save-form" class="btn btn-primary btn-lg">💾 ذخیره فرم</button>
+      <a class="btn btn-outline" href="{{ url_for('public.event_page', eid=event.id) }}" target="_blank">پیش‌نمایش صفحه عمومی</a>
+    </div>
+    <div id="save-status" class="muted-note"></div>
+  </section>
+
+  <aside class="builder-preview">
+    <h2 class="section-title">پیش‌نمایش زنده</h2>
+    <div class="detail-card preview-card">
+      <div id="preview-title" class="detail-title"></div>
+      <div id="preview-desc" class="detail-desc"></div>
+      <div id="preview-fields"></div>
+    </div>
+  </aside>
+</div>
+{% endblock %}
+{% block scripts %}
+  <script>const BUILDER_DATA = {{ data | tojson }};</script>
+  <script src="{{ url_for('static', filename='js/builder.js') }}"></script>
+{% endblock %}

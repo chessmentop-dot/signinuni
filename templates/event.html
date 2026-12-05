@@ -1,0 +1,43 @@
+{% extends 'base.html' %}
+{% block title %}{{ event.title }} — {{ config['APP_NAME'] }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <a class="back-link" href="{{ url_for('public.home') }}">→ بازگشت به مراسم‌ها</a>
+</div>
+
+<article class="detail-card">
+  {% if event.image_path and event.image_path.endswith(('.png', '.jpg', '.jpeg', '.webp')) %}
+    <img class="detail-img" src="{{ url_for('public.uploads', name=event.image_path) }}" alt="{{ event.title }}">
+  {% endif %}
+  <h1 class="detail-title">{{ event.title }}</h1>
+  {% if event.description %}
+    <div class="detail-desc">{{ event.description }}</div>
+  {% endif %}
+  <ul class="event-meta">
+    {% if event.event_date %}<li>📅 زمان برگزاری: {{ event.event_date | jdt('%Y-%m-%d %H:%M') }}</li>{% endif %}
+    {% if event.location %}<li>📍 مکان: {{ event.location }}</li>{% endif %}
+    {% if event.capacity %}<li>👥 ظرفیت: {{ event.capacity }} نفر</li>{% endif %}
+    {% if event.reg_starts_at %}<li>🟢 شروع ثبت‌نام: {{ event.reg_starts_at | jdt('%Y-%m-%d %H:%M') }}</li>{% endif %}
+    {% if event.reg_ends_at %}<li>🔴 پایان ثبت‌نام: {{ event.reg_ends_at | jdt('%Y-%m-%d %H:%M') }}</li>{% endif %}
+  </ul>
+
+  {% if form %}
+    <div class="form-info-box">
+      <h2 class="form-info-title">📝 {{ form.title }}</h2>
+      {% if form.description %}<p>{{ form.description }}</p>{% endif %}
+      <p class="muted-note">
+        فیلدهای ستاره‌دار (<span class="req">*</span>) اجباری هستند. پس از ثبت، درخواست شما در وضعیت
+        «در انتظار بررسی» قرار می‌گیرد و پس از تأیید پرداخت توسط سامانه، بلیت QR شما صادر می‌شود.
+      </p>
+      {% if event.closed_reason() %}
+        <div class="alert alert-warn">{{ event.closed_reason() }}</div>
+      {% endif %}
+      {% if not event.closed_reason() %}
+        <a class="btn btn-primary btn-lg btn-block" href="{{ url_for('public.register', eid=event.id) }}">شروع ثبت‌نام</a>
+      {% endif %}
+    </div>
+  {% else %}
+    <div class="alert alert-warn">فرم ثبت‌نام این مراسم هنوز فعال نشده است.</div>
+  {% endif %}
+</article>
+{% endblock %}

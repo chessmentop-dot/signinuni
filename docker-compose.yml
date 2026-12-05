@@ -1,0 +1,26 @@
+services:
+  app:
+    build: .
+    image: ghcr.io/chessmentop-dot/signinuni:latest
+    container_name: signinuni
+    ports:
+      - "8000:8000"
+    environment:
+      # کلید امضای کوکی — اگر خالی باشد به‌صورت خودکار ساخته و در data ذخیره می‌شود
+      SECRET_KEY: ${SECRET_KEY:-}
+      # نشانی عمومی سامانه (مهم برای صحت QR بلیت‌ها) مثال: https://signin.example.ir
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-}
+      SESSION_HOURS: "12"
+      COOKIE_SECURE: ${COOKIE_SECURE:-0}
+      GUNICORN_WORKERS: ${GUNICORN_WORKERS:-2}
+      GUNICORN_THREADS: ${GUNICORN_THREADS:-8}
+    volumes:
+      # دیتابیس، کلید رمز و فایل‌های آپلودی اینجا ماندگار می‌شوند
+      - ./data:/app/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=4).status==200 else 1)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s

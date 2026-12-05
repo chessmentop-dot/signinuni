@@ -1,0 +1,37 @@
+{% extends 'base.html' %}
+{% block title %}راه‌اندازی اولیه — {{ config['APP_NAME'] }}{% endblock %}
+{% block content %}
+<div class="auth-card">
+  {% if done %}
+    <h1 class="auth-title">✔ راه‌اندازی کامل شد</h1>
+    <p class="auth-sub">مدیر ارشد «{{ username }}» ساخته شد. اکنون وارد شوید.</p>
+    <a class="btn btn-primary btn-block" href="{{ url_for('auth.login') }}">رفتن به صفحه ورود</a>
+  {% else %}
+    <h1 class="auth-title">راه‌اندازی اولیه سامانه</h1>
+    <p class="auth-sub">اولین مدیر ارشد سامانه را بسازید. این صفحه فقط تا زمانی نمایش داده می‌شود که هیچ کاربری وجود نداشته باشد.</p>
+    {% if errors %}
+      {% for e in errors %}<div class="alert alert-error">{{ e }}</div>{% endfor %}
+    {% endif %}
+    <form method="post">
+      {% from '_macros.html' import csrf_input %}{{ csrf_input() }}
+      <div class="form-field">
+        <label class="field-label" for="username">نام کاربری (انگلیسی)</label>
+        <input type="text" id="username" name="username" required autocomplete="username">
+      </div>
+      <div class="form-field">
+        <label class="field-label" for="name">نام کامل</label>
+        <input type="text" id="name" name="name" required>
+      </div>
+      <div class="form-field">
+        <label class="field-label" for="password">گذرواژه (حداقل ۸ کاراکتر)</label>
+        <input type="password" id="password" name="password" required minlength="8" autocomplete="new-password">
+      </div>
+      <div class="form-field">
+        <label class="field-label" for="password2">تکرار گذرواژه</label>
+        <input type="password" id="password2" name="password2" required minlength="8" autocomplete="new-password">
+      </div>
+      <button type="submit" class="btn btn-primary btn-block">ساخت مدیر ارشد</button>
+    </form>
+  {% endif %}
+</div>
+{% endblock %}

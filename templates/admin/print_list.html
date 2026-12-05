@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>چاپ لیست ثبت‌نام‌کنندگان</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body class="print-body" onload="window.print()">
+  <h1 class="print-title">لیست ثبت‌نام‌کنندگان</h1>
+  <table class="data-table print-table">
+    <thead>
+      <tr><th>ردیف</th><th>کد پیگیری</th><th>نام</th><th>موبایل</th><th>شماره سند</th><th>پرداخت</th><th>بلیت</th><th>تاریخ ثبت</th></tr>
+    </thead>
+    <tbody>
+      {% for reg in regs %}
+        <tr>
+          <td>{{ loop.index }}</td>
+          <td>{{ reg.code }}</td>
+          <td>{{ reg.display_name or '—' }}</td>
+          <td>{{ reg.participant_mobile or '—' }}</td>
+          <td>{{ reg.payment_ref or '—' }}</td>
+          <td>{{ PAYMENT_LABELS.get(reg.payment_status, reg.payment_status) }}</td>
+          <td>{{ TICKET_LABELS.get(reg.ticket.status, '—') if reg.ticket else '—' }}</td>
+          <td>{{ reg.created_at | jdt('%Y-%m-%d') }}</td>
+        </tr>
+      {% else %}
+        <tr><td colspan="8">موردی یافت نشد.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <div class="print-footer no-print">
+    <button onclick="window.print()">چاپ</button>
+  </div>
+</body>
+</html>

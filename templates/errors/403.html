@@ -1,0 +1,8 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="auth-card">
+  <h1 class="auth-title">دسترسی غیرمجاز</h1>
+  <p class="auth-sub">برای مشاهده این بخش، نقش کاربری شما کافی نیست.</p>
+  <a class="btn btn-outline" href="{{ url_for('public.home') }}">بازگشت به صفحه اصلی</a>
+</div>
+{% endblock %}

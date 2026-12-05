@@ -1,0 +1,73 @@
+{% macro csrf_input() %}<input type="hidden" name="_csrf" value="{{ csrf_token() }}">{% endmacro %}
+
+{% macro payment_badge(ps) -%}
+  {%- if ps == 'approved' -%}<span class="badge badge-ok">✓ تأییدشده</span>
+  {%- elif ps == 'rejected' -%}<span class="badge badge-danger">✗ ردشده</span>
+  {%- else -%}<span class="badge badge-warn">⏳ در انتظار بررسی</span>
+  {%- endif -%}
+{%- endmacro %}
+
+{% macro ticket_badge(ts) -%}
+  {%- if ts == 'used' -%}<span class="badge badge-info">✓ استفاده‌شده</span>
+  {%- elif ts == 'cancelled' -%}<span class="badge badge-danger">✗ لغوشده</span>
+  {%- else -%}<span class="badge badge-primary">🎫 صادرشده</span>
+  {%- endif -%}
+{%- endmacro %}
+
+{% macro render_field(f, value='', error=None) %}
+  {% set t = f.type %}
+  <div class="form-field {{ 'has-error' if error }}">
+    <label class="field-label" for="fld-{{ f.key }}">
+      {{ f.label }}{% if f.required %} <span class="req" title="اجباری">*</span>{% endif %}
+      <span class="field-type">{{ TYPE_LABELS.get(t, t) }}</span>
+    </label>
+
+    {% if t == 'textarea' %}
+      <textarea id="fld-{{ f.key }}" name="{{ f.key }}" rows="3"
+                maxlength="{{ f.maxlength or 1000 }}" placeholder="{{ f.help or '' }}">{{ value or '' }}</textarea>
+    {% elif t == 'select' %}
+      <select id="fld-{{ f.key }}" name="{{ f.key }}">
+        <option value="">— انتخاب کنید —</option>
+        {% for opt in f.options %}
+          <option value="{{ opt }}" {{ 'selected' if value == opt }}>{{ opt }}</option>
+        {% endfor %}
+      </select>
+    {% elif t == 'radio' %}
+      <div class="choice-group">
+        {% for opt in f.options %}
+          <label class="choice">
+            <input type="radio" name="{{ f.key }}" value="{{ opt }}" {{ 'checked' if value == opt }}>
+            <span>{{ opt }}</span>
+          </label>
+        {% endfor %}
+      </div>
+    {% elif t == 'checkbox' %}
+      <div class="choice-group">
+        {% for opt in f.options %}
+          <label class="choice">
+            <input type="checkbox" name="{{ f.key }}" value="{{ opt }}" {{ 'checked' if value and opt in value }}>
+            <span>{{ opt }}</span>
+          </label>
+        {% endfor %}
+      </div>
+    {% elif t == 'file' %}
+      <input type="file" id="fld-{{ f.key }}" name="{{ f.key }}" accept=".png,.jpg,.jpeg,.webp,.pdf">
+      {% if value %}<div class="field-help">فایل ارسال‌شده: <a href="/uploads/{{ value }}" target="_blank" rel="noopener">مشاهده</a></div>{% endif %}
+    {% elif t == 'payment_ref' %}
+      <input type="text" id="fld-{{ f.key }}" name="{{ f.key }}" value="{{ value or '' }}"
+             maxlength="100" inputmode="numeric" autocomplete="off" placeholder="شماره سند یا پیگیری واریز">
+    {% elif t == 'number' %}
+      <input type="text" id="fld-{{ f.key }}" name="{{ f.key }}" value="{{ value or '' }}"
+             inputmode="numeric" maxlength="{{ f.maxlength or 20 }}">
+    {% elif t == 'date' %}
+      <input type="date" id="fld-{{ f.key }}" name="{{ f.key }}" value="{{ value or '' }}">
+    {% else %}
+      <input type="{{ 'email' if t == 'email' else ('tel' if t == 'phone' else 'text') }}"
+             id="fld-{{ f.key }}" name="{{ f.key }}" value="{{ value or '' }}"
+             maxlength="{{ f.maxlength or 100 }}" placeholder="{{ f.help or '' }}">
+    {% endif %}
+
+    {% if f.help and t not in ('textarea', 'file') %}<div class="field-help">{{ f.help }}</div>{% endif %}
+    {% if error %}<div class="field-error">{{ error }}</div>{% endif %}
+  </div>
+{% endmacro %}

@@ -1,0 +1,8 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="auth-card">
+  <h1 class="auth-title">خطای داخلی سامانه</h1>
+  <p class="auth-sub">مشکلی در سمت سرور پیش آمد. اگر این خطا هنگام اسکن دیدید، ورود ثبت نشده است؛ دوباره تلاش کنید.</p>
+  <a class="btn btn-outline" href="{{ request.referrer or url_for('public.home') }}">بازگشت</a>
+</div>
+{% endblock %}

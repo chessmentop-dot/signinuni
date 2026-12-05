@@ -1,0 +1,58 @@
+{% extends 'base.html' %}
+{% block title %}{{ 'ویرایش مراسم' if event else 'مراسم جدید' }} — {{ config['APP_NAME'] }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <a class="back-link" href="{{ url_for('admin.events') }}">→ بازگشت به مراسم‌ها</a>
+</div>
+<div class="detail-card">
+  <h1 class="page-title">{{ 'ویرایش مراسم' if event else 'ایجاد مراسم جدید' }}</h1>
+  <p class="muted-note">تاریخ‌ها به وقت تهران و به تقویم میلادی وارد می‌شود (فرمت سال-ماه-روز و ساعت).</p>
+  <form method="post" enctype="multipart/form-data">
+    {% from '_macros.html' import csrf_input %}{{ csrf_input() }}
+    <div class="form-field">
+      <label class="field-label" for="title">عنوان مراسم <span class="req">*</span></label>
+      <input type="text" id="title" name="title" required value="{{ event.title if event else '' }}">
+    </div>
+    <div class="form-field">
+      <label class="field-label" for="description">توضیحات</label>
+      <textarea id="description" name="description" rows="4">{{ event.description if event else '' }}</textarea>
+    </div>
+    <div class="form-grid">
+      <div class="form-field">
+        <label class="field-label" for="location">مکان برگزاری</label>
+        <input type="text" id="location" name="location" value="{{ event.location if event else '' }}">
+      </div>
+      <div class="form-field">
+        <label class="field-label" for="event_date">زمان برگزاری</label>
+        <input type="datetime-local" id="event_date" name="event_date" value="{{ event.event_date | dtlocal if event else '' }}">
+      </div>
+      <div class="form-field">
+        <label class="field-label" for="capacity">ظرفیت (خالی = بدون محدودیت)</label>
+        <input type="number" id="capacity" name="capacity" min="1" value="{{ event.capacity if event else '' }}">
+      </div>
+      <div class="form-field">
+        <label class="field-label" for="reg_starts_at">شروع بازه ثبت‌نام</label>
+        <input type="datetime-local" id="reg_starts_at" name="reg_starts_at" value="{{ event.reg_starts_at | dtlocal if event else '' }}">
+      </div>
+      <div class="form-field">
+        <label class="field-label" for="reg_ends_at">پایان بازه ثبت‌نام</label>
+        <input type="datetime-local" id="reg_ends_at" name="reg_ends_at" value="{{ event.reg_ends_at | dtlocal if event else '' }}">
+      </div>
+    </div>
+    <div class="form-field">
+      <label class="field-label" for="image">تصویر مراسم (PNG/JPG/WEBP)</label>
+      <input type="file" id="image" name="image" accept=".png,.jpg,.jpeg,.webp">
+      {% if event and event.image_path and event.image_path.endswith(('.png', '.jpg', '.jpeg', '.webp')) %}
+        <img src="{{ url_for('public.uploads', name=event.image_path) }}" class="img-preview" alt="">
+      {% endif %}
+    </div>
+    <label class="choice">
+      <input type="checkbox" name="is_active" {{ 'checked' if (event and event.is_active) or not event }}>
+      <span>مراسم فعال باشد (قابل مشاهده در صفحه عمومی)</span>
+    </label>
+    <div class="submit-row">
+      <button type="submit" class="btn btn-primary">ذخیره مراسم</button>
+    </div>
+  </form>
+</div>
+{% endblock %}

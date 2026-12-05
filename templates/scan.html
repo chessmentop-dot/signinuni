@@ -1,0 +1,79 @@
+{% extends 'base.html' %}
+{% block title %}اسکن بلیت — {{ config['APP_NAME'] }}{% endblock %}
+{% block bodyclass %}scan-page{% endblock %}
+{% block content %}
+<div class="scan-layout">
+
+  <section class="scan-main">
+    <h1 class="scan-title">📷 اسکن بلیت QR</h1>
+
+    <div class="scan-controls">
+      <label class="scan-label" for="event-filter">مراسم:</label>
+      <select id="event-filter">
+        <option value="">همه مراسم‌های فعال</option>
+        {% for ev in events %}
+          <option value="{{ ev.id }}">{{ ev.title }}</option>
+        {% endfor %}
+      </select>
+      <button type="button" id="btn-start" class="btn btn-primary">▶ شروع دوربین</button>
+      <button type="button" id="btn-stop" class="btn btn-ghost" disabled>■ توقف</button>
+    </div>
+
+    <div class="scan-reader-wrap">
+      <div id="reader"></div>
+      <div id="scan-overlay" class="scan-overlay hidden">
+        <div class="spinner"></div>
+        <div>در حال بررسی بلیت…</div>
+      </div>
+      {% if initial_token %}
+        <div class="alert alert-info">توکنی از QR دریافت شد؛ در حال بررسی…</div>
+      {% endif %}
+    </div>
+
+    <div class="scan-cam-row">
+      <label class="scan-label" for="camera-select">دوربین:</label>
+      <select id="camera-select" disabled></select>
+      <span class="scan-net" id="net-state"></span>
+    </div>
+
+    <div id="result-card" class="result-card hidden">
+      <div class="result-icon" id="result-icon"></div>
+      <div class="result-body">
+        <div class="result-message" id="result-message"></div>
+        <div class="result-detail" id="result-detail"></div>
+      </div>
+    </div>
+
+    <form id="manual-form" class="manual-form">
+      {% from '_macros.html' import csrf_input %}{{ csrf_input() }}
+      <label class="scan-label" for="manual-token">ورود دستی کد بلیت (در صورت خرابی دوربین):</label>
+      <div class="manual-row">
+        <input type="text" id="manual-token" placeholder="توکن بلیت یا آدرس /s/…" autocomplete="off">
+        <button type="submit" class="btn btn-outline">بررسی</button>
+      </div>
+    </form>
+  </section>
+
+  <aside class="scan-side">
+    <div class="scan-stats">
+      <div class="stat-box">
+        <div class="stat-num" id="stat-today">…</div>
+        <div class="stat-label">ورود ثبت‌شده امروز</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-num" id="stat-event">—</div>
+        <div class="stat-label">ورودی مراسم انتخاب‌شده</div>
+      </div>
+    </div>
+    <h2 class="section-title">اسکن‌های اخیر من</h2>
+    <ul class="recent-scans" id="recent-list">
+      <li class="muted-note">هنوز اسکنی ثبت نشده است.</li>
+    </ul>
+  </aside>
+</div>
+{% endblock %}
+{% block scripts %}
+  <script src="{{ url_for('static', filename='vendor/html5-qrcode.min.js') }}"></script>
+  <script>const INITIAL_TOKEN = {{ (initial_token or '') | tojson }};</script>
+  <script src="{{ url_for('static', filename='js/scan.js') }}"></script>
+{% endblock %}

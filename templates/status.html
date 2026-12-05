@@ -1,0 +1,38 @@
+{% extends 'base.html' %}
+{% from '_macros.html' import payment_badge, ticket_badge %}
+{% block title %}وضعیت ثبت‌نام {{ reg.code }} — {{ config['APP_NAME'] }}{% endblock %}
+{% block content %}
+<div class="detail-card">
+  <h1 class="detail-title">وضعیت ثبت‌نام</h1>
+  <table class="kv-table">
+    <tr><th>مراسم</th><td>{{ reg.event.title }}</td></tr>
+    <tr><th>کد پیگیری</th><td><strong>{{ reg.code }}</strong></td></tr>
+    <tr><th>نام ثبت‌نام‌کننده</th><td>{{ reg.display_name or '—' }}</td></tr>
+    <tr><th>تاریخ ثبت</th><td>{{ reg.created_at | jdt('%Y-%m-%d %H:%M') }}</td></tr>
+    <tr><th>شماره سند پرداخت</th><td>{{ reg.payment_ref or '—' }}</td></tr>
+    <tr><th>وضعیت پرداخت</th><td>{{ payment_badge(reg.payment_status) }}
+      {% if reg.payment_note %}<div class="muted-note">توضیح بررسی: {{ reg.payment_note }}</div>{% endif %}
+    </td></tr>
+    {% if reg.is_cancelled %}
+      <tr><th>وضعیت ثبت‌نام</th><td><span class="badge badge-danger">لغوشده</span></td></tr>
+    {% endif %}
+  </table>
+
+  {% if reg.ticket and not reg.is_cancelled %}
+    <div class="ticket-box">
+      <h2 class="section-title">🎫 بلیت QR</h2>
+      <p>وضعیت بلیت: {{ ticket_badge(reg.ticket.status) }}</p>
+      {% if reg.ticket.status == 'issued' %}
+        <p>بلیت شما صادر شده و آماده استفاده است. در روز مراسمی، این بلیت را از گوشی خود نشان دهید.</p>
+        <a class="btn btn-primary btn-lg" href="{{ url_for('public.ticket_page', access_token=reg.access_token) }}">مشاهده و دانلود بلیت</a>
+      {% elif reg.ticket.status == 'used' %}
+        <p class="muted-note">این بلیت در تاریخ {{ reg.ticket.used_at | jdt('%Y-%m-%d %H:%M') }} برای ورود استفاده شده است.</p>
+      {% else %}
+        <p class="muted-note">این بلیت لغو شده است. برای بررسی بیشتر با پشتیبانی تماس بگیرید.</p>
+      {% endif %}
+    </div>
+  {% elif not reg.is_cancelled and reg.payment_status != 'approved' %}
+    <div class="alert alert-info">پس از تأیید پرداخت توسط مسئولان، بلیت QR شما در همین صفحه صادر می‌شود.</div>
+  {% endif %}
+</div>
+{% endblock %}

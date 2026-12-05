@@ -1,0 +1,91 @@
+{% extends 'base.html' %}
+{% block title %}داشبورد — {{ config['APP_NAME'] }}{% endblock %}
+{% block head %}
+  <script src="{{ url_for('static', filename='vendor/chart.umd.min.js') }}"></script>
+{% endblock %}
+{% block content %}
+<h1 class="page-title">داشبورد مدیریت</h1>
+
+<div class="cards-grid">
+  <div class="stat-card">
+    <div class="stat-num">{{ cards.total_regs }}</div>
+    <div class="stat-label">کل ثبت‌نام‌ها (فعال)</div>
+  </div>
+  <div class="stat-card stat-ok">
+    <div class="stat-num">{{ cards.approved }}</div>
+    <div class="stat-label">ثبت‌نام‌های تأییدشده (پرداخت تأییدشده)</div>
+  </div>
+  <div class="stat-card stat-warn">
+    <div class="stat-num">{{ cards.pending }}</div>
+    <div class="stat-label">پرداخت‌های در انتظار بررسی</div>
+  </div>
+  <div class="stat-card stat-danger">
+    <div class="stat-num">{{ cards.rejected }}</div>
+    <div class="stat-label">پرداخت‌های ردشده</div>
+  </div>
+  <div class="stat-card stat-info">
+    <div class="stat-num">{{ cards.tickets_issued }}</div>
+    <div class="stat-label">QR صادرشده</div>
+  </div>
+  <div class="stat-card stat-ok">
+    <div class="stat-num">{{ cards.used }}</div>
+    <div class="stat-label">افراد واردشده به مراسم</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-num">{{ cards.remaining }}</div>
+    <div class="stat-label">افراد باقی‌مانده (ظرفیت‌های تعریف‌شده)</div>
+  </div>
+  <div class="stat-card stat-muted">
+    <div class="stat-num">{{ cards.cancelled }}</div>
+    <div class="stat-label">ثبت‌نام‌های لغوشده</div>
+  </div>
+</div>
+
+<div class="charts-grid">
+  <div class="chart-card">
+    <h2 class="section-title">ثبت‌نام به تفکیک مراسم</h2>
+    <canvas id="chart-per-event" height="220"></canvas>
+  </div>
+  <div class="chart-card">
+    <h2 class="section-title">وضعیت پرداخت‌ها</h2>
+    <canvas id="chart-payment" height="220"></canvas>
+  </div>
+  <div class="chart-card chart-wide">
+    <h2 class="section-title">ورودها در ۱۴ روز اخیر</h2>
+    <canvas id="chart-checkins" height="220"></canvas>
+  </div>
+</div>
+
+<div class="chart-card">
+  <h2 class="section-title">آخرین ثبت‌نام‌ها</h2>
+  {% from '_macros.html' import payment_badge %}
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead><tr><th>کد پیگیری</th><th>نام</th><th>مراسم</th><th>شماره سند</th><th>وضعیت پرداخت</th><th>تاریخ</th><th></th></tr></thead>
+      <tbody>
+        {% for reg in recent_regs %}
+          <tr>
+            <td><strong>{{ reg.code }}</strong></td>
+            <td>{{ reg.display_name or '—' }}</td>
+            <td>{{ reg.event.title | truncate(28) }}</td>
+            <td>{{ reg.payment_ref or '—' }}</td>
+            <td>{{ payment_badge(reg.payment_status) }}</td>
+            <td>{{ reg.created_at | jdt('%Y-%m-%d') }}</td>
+            <td><a class="btn btn-ghost btn-sm" href="{{ url_for('admin.registration_detail', rid=reg.id) }}">جزئیات</a></td>
+          </tr>
+        {% else %}
+          <tr><td colspan="7" class="muted-note">هنوز ثبت‌نامی وجود ندارد.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+  <script>
+    const DASH_PER_EVENT = {{ per_event | tojson }};
+    const DASH_PAYMENT = {{ payment_pie | tojson }};
+    const DASH_CHECKINS = {{ checkin_series | tojson }};
+  </script>
+  <script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+{% endblock %}

@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{{ config['APP_NAME'] }}{% endblock %}</title>
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎟️</text></svg>">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  {% block head %}{% endblock %}
+</head>
+<body class="{% block bodyclass %}{% endblock %}">
+
+<nav class="topnav">
+  <div class="nav-inner">
+    <a class="brand" href="{{ url_for('public.home') }}">🎟️ <span>SigninUni</span></a>
+    <div class="nav-links">
+      {% if g.user %}
+        {% if g.user.role in ('super_admin', 'admin') %}
+          <a href="{{ url_for('admin.dashboard') }}">داشبورد</a>
+          <a href="{{ url_for('admin.events') }}">مراسم‌ها</a>
+          <a href="{{ url_for('admin.registrations') }}">ثبت‌نام‌ها</a>
+          <a href="{{ url_for('admin.tickets') }}">بلیت‌ها</a>
+          <a href="{{ url_for('admin.audit') }}">سوابق</a>
+        {% endif %}
+        {% if g.user.role == 'super_admin' %}
+          <a href="{{ url_for('admin.users') }}">کاربران</a>
+        {% endif %}
+        {% if g.user.role in ('super_admin', 'admin', 'operator') %}
+          <a href="{{ url_for('public.scan_page') }}" class="btn btn-primary btn-sm">📷 اسکن QR</a>
+        {% endif %}
+        <span class="nav-user">{{ g.user.name }} <small>({% if g.user.role == 'super_admin' %}مدیر ارشد{% elif g.user.role == 'admin' %}مدیر{% else %}مسئول ورودی{% endif %})</small></span>
+        <form method="post" action="{{ url_for('auth.logout') }}" class="inline-form">
+          {% from '_macros.html' import csrf_input %}{{ csrf_input() }}
+          <button type="submit" class="btn btn-ghost btn-sm">خروج</button>
+        </form>
+      {% else %}
+        <a href="{{ url_for('public.lookup') }}">پیگیری ثبت‌نام</a>
+        <a href="{{ url_for('auth.login') }}" class="btn btn-outline btn-sm">ورود مسئولان</a>
+      {% endif %}
+    </div>
+  </div>
+</nav>
+
+<main class="container {% block containerclass %}{% endblock %}">
+  {% with msgs = get_flashed_messages(with_categories=true) %}
+    {% for cat, m in msgs %}
+      <div class="alert alert-{{ 'success' if cat == 'success' else ('error' if cat == 'error' else 'warn') }}">{{ m }}</div>
+    {% endfor %}
+  {% endwith %}
+  {% block content %}{% endblock %}
+</main>
+
+<footer class="footer">
+  <span>سامانه ثبت‌نام، پرداخت و بلیت QR — SigninUni</span>
+</footer>
+
+{% block scripts %}{% endblock %}
+</body>
+</html>

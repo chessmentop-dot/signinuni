@@ -1,0 +1,48 @@
+{% extends 'base.html' %}
+{% block title %}سوابق عملیات — {{ config['APP_NAME'] }}{% endblock %}
+{% block content %}
+<h1 class="page-title">سوابق عملیات (Audit Log)</h1>
+
+<form method="get" class="filter-bar">
+  <select name="action">
+    <option value="all">همه عملیات‌ها</option>
+    {% for k, v in actions.items() %}
+      <option value="{{ k }}" {{ 'selected' if args.get('action') == k }}>{{ v }}</option>
+    {% endfor %}
+  </select>
+  <input type="search" name="q" placeholder="جست‌وجو در نام کاربر و جزئیات…" value="{{ args.get('q', '') }}">
+  <button type="submit" class="btn btn-primary btn-sm">اعمال</button>
+</form>
+
+<div class="table-wrap">
+  <table class="data-table">
+    <thead><tr><th>زمان</th><th>کاربر</th><th>عملیات</th><th>موضوع</th><th>جزئیات</th><th>IP</th></tr></thead>
+    <tbody>
+      {% for h in pagination.items %}
+        <tr>
+          <td>{{ h.created_at | jdt('%Y-%m-%d %H:%M') }}</td>
+          <td>{{ h.actor_name }}</td>
+          <td><span class="badge badge-info">{{ actions.get(h.action, h.action) }}</span></td>
+          <td>{{ h.entity_type }}{% if h.entity_id %} #{{ h.entity_id }}{% endif %}</td>
+          <td class="details-cell">{{ h.details | tojson if h.details else '—' }}</td>
+          <td>{{ h.ip or '—' }}</td>
+        </tr>
+      {% else %}
+        <tr><td colspan="6" class="muted-note">سابقه‌ای ثبت نشده است.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+{% if pagination.pages > 1 %}
+  <div class="pagination">
+    {% if pagination.has_prev %}
+      <a class="btn btn-outline btn-sm" href="{{ url_for('admin.audit', page=pagination.prev_num, **args) }}">قبلی</a>
+    {% endif %}
+    <span>صفحه {{ pagination.page }} از {{ pagination.pages }}</span>
+    {% if pagination.has_next %}
+      <a class="btn btn-outline btn-sm" href="{{ url_for('admin.audit', page=pagination.next_num, **args) }}">بعدی</a>
+    {% endif %}
+  </div>
+{% endif %}
+{% endblock %}

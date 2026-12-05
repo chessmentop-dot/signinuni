@@ -1,0 +1,14 @@
+__pycache__/
+*.pyc
+data/
+uploads/
+.env
+*.db
+*.db-wal
+*.db-shm
+.git/
+.github/
+venv/
+.venv/
+docs/
+README.md

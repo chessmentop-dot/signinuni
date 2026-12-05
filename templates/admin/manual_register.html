@@ -1,0 +1,39 @@
+{% extends 'base.html' %}
+{% from '_macros.html' import render_field, csrf_input %}
+{% block title %}ثبت‌نام دستی — {{ config['APP_NAME'] }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <a class="back-link" href="{{ url_for('admin.registrations') }}">→ بازگشت به ثبت‌نام‌ها</a>
+</div>
+
+{% if not event %}
+  <div class="detail-card">
+    <h1 class="page-title">ثبت‌نام دستی توسط مدیر</h1>
+    <p class="muted-note">مراسم موردنظر را انتخاب کنید تا فرم ثبت‌نام آن باز شود.</p>
+    <form method="get" class="filter-bar">
+      <select name="event_id" required>
+        <option value="">— انتخاب مراسم —</option>
+        {% for ev in events %}
+          <option value="{{ ev.id }}">{{ ev.title }}</option>
+        {% endfor %}
+      </select>
+      <button type="submit" class="btn btn-primary btn-sm">ادامه</button>
+    </form>
+  </div>
+{% else %}
+  <div class="detail-card">
+    <h1 class="page-title">ثبت‌نام دستی: {{ event.title }}</h1>
+    <div class="alert alert-info">ثبت‌نام دستی از محدودیت ظرفیت و مهلت عبور می‌کند و در سوابق با نام شما ثبت می‌شود.</div>
+    {% if errors.get('__all__') %}<div class="alert alert-error">{{ errors['__all__'] }}</div>{% endif %}
+    <form method="post" enctype="multipart/form-data">
+      {{ csrf_input() }}
+      {% for f in form.active_fields() %}
+        {{ render_field(f, values.get(f['key'], ''), errors.get(f['key'])) }}
+      {% endfor %}
+      <div class="submit-row">
+        <button type="submit" class="btn btn-primary">ثبت اطلاعات</button>
+      </div>
+    </form>
+  </div>
+{% endif %}
+{% endblock %}

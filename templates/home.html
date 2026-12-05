@@ -1,0 +1,49 @@
+{% extends 'base.html' %}
+{% block title %}مراسم‌های فعال — {{ config['APP_NAME'] }}{% endblock %}
+{% block content %}
+<section class="hero">
+  <h1 class="hero-title">ثبت‌نام مراسم‌ها و همایش‌ها</h1>
+  <p class="hero-sub">از لیست زیر مراسم موردنظر را انتخاب کنید. پس از تأیید پرداخت، بلیت QR اختصاصی شما صادر می‌شود.</p>
+</section>
+
+{% if not events %}
+  <div class="empty-state">
+    <div class="empty-icon">🗓️</div>
+    <p>در حال حاضر مراسمی برای ثبت‌نام فعال نیست.</p>
+  </div>
+{% endif %}
+
+<div class="event-grid">
+  {% for ev in events %}
+    {% set open_reason = ev.closed_reason() %}
+    {% set open = not open_reason %}
+    <article class="event-card {{ 'card-closed' if not open }}">
+      {% if ev.image_path and ev.image_path.endswith(('.png', '.jpg', '.jpeg', '.webp')) %}
+        <img class="event-img" src="{{ url_for('public.uploads', name=ev.image_path) }}" alt="{{ ev.title }}">
+      {% else %}
+        <div class="event-img event-img-placeholder">🎫</div>
+      {% endif %}
+      <div class="event-body">
+        <div class="event-status">
+          {% if open %}<span class="badge badge-ok">ثبت‌نام باز است</span>
+          {% else %}<span class="badge badge-muted">بسته</span>{% endif %}
+        </div>
+        <h2 class="event-title">{{ ev.title }}</h2>
+        <ul class="event-meta">
+          {% if ev.event_date %}<li>📅 برگزاری: {{ ev.event_date | jdt('%Y-%m-%d') }}</li>{% endif %}
+          {% if ev.location %}<li>📍 {{ ev.location }}</li>{% endif %}
+          {% if ev.capacity %}
+            <li>👥 ظرفیت: {{ ev.capacity }} نفر — باقی‌مانده: {{ ev.seats_left }}</li>
+          {% endif %}
+          {% if ev.reg_ends_at %}<li>⏰ پایان ثبت‌نام: {{ ev.reg_ends_at | jdt('%Y-%m-%d') }}</li>{% endif %}
+        </ul>
+        {% if open %}
+          <a class="btn btn-primary btn-block" href="{{ url_for('public.event_page', eid=ev.id) }}">مشاهده و ثبت‌نام</a>
+        {% else %}
+          <div class="muted-note">{{ open_reason }}</div>
+        {% endif %}
+      </div>
+    </article>
+  {% endfor %}
+</div>
+{% endblock %}

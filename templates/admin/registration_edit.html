@@ -1,0 +1,22 @@
+{% extends 'base.html' %}
+{% from '_macros.html' import render_field, csrf_input %}
+{% block title %}ویرایش ثبت‌نام {{ reg.code }} — {{ config['APP_NAME'] }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <a class="back-link" href="{{ url_for('admin.registration_detail', rid=reg.id) }}">→ بازگشت به جزئیات ثبت‌نام</a>
+</div>
+<div class="detail-card">
+  <h1 class="page-title">ویرایش اطلاعات ثبت‌نام {{ reg.code }}</h1>
+  <p class="muted-note">فیلدها بر اساس نسخه فرمِ زمان ثبت‌نام (v{{ reg.form_version }}) نمایش داده می‌شوند.</p>
+  {% if errors.get('__all__') %}<div class="alert alert-error">{{ errors['__all__'] }}</div>{% endif %}
+  <form method="post" enctype="multipart/form-data">
+    {{ csrf_input() }}
+    {% for f in form.active_fields() %}
+      {{ render_field(f, values.get(f['key'], ''), errors.get(f['key'])) }}
+    {% endfor %}
+    <div class="submit-row">
+      <button type="submit" class="btn btn-primary">ذخیره تغییرات</button>
+    </div>
+  </form>
+</div>
+{% endblock %}
