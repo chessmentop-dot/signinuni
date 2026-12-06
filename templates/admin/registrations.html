@@ -60,6 +60,7 @@
   <table class="data-table">
     <thead>
       <tr>
+        <th class="col-check"><input type="checkbox" class="js-check-all" title="انتخاب/لغو همهٔ ردیف‌های این صفحه" aria-label="انتخاب همه"></th>
         <th><a href="{{ url_for('admin.registrations', sort='code', dir=new_dir, **args_nosort) }}">کد پیگیری{% if args.get('sort') == 'code' %} {{ '↓' if sort_dir == 'desc' else '↑' }}{% endif %}</a></th>
         <th><a href="{{ url_for('admin.registrations', sort='name', dir=new_dir, **args_nosort) }}">نام{% if args.get('sort') == 'name' %} {{ '↓' if sort_dir == 'desc' else '↑' }}{% endif %}</a></th>
         <th>موبایل</th>
@@ -75,6 +76,11 @@
     <tbody>
       {% for reg in pagination.items %}
         <tr class="{{ 'row-cancelled' if reg.is_cancelled }}">
+          <td class="col-check">
+            <input type="checkbox" class="js-row-check" value="{{ reg.id }}"
+                   {% if reg.is_cancelled %}disabled title="ثبت‌نام لغو شده — قابل تأیید/رد نیست"{% else %}title="انتخاب برای عملیات گروهی"{% endif %}
+                   aria-label="انتخاب {{ reg.code }}">
+          </td>
           <td><strong>{{ reg.code }}</strong></td>
           <td>{{ reg.display_name or '—' }}</td>
           <td>{{ reg.participant_mobile or '—' }}</td>
@@ -111,11 +117,13 @@
           </td>
         </tr>
       {% else %}
-        <tr><td colspan="10" class="muted-note">ثبت‌نامی مطابق فیلترها یافت نشد.</td></tr>
+        <tr><td colspan="11" class="muted-note">ثبت‌نامی مطابق فیلترها یافت نشد.</td></tr>
       {% endfor %}
     </tbody>
   </table>
 </div>
+
+{% include 'admin/_bulk_bar.html' %}
 
 {% if pagination.pages > 1 %}
   <div class="pagination">
@@ -131,6 +139,7 @@
 {% endblock %}
 {% block scripts %}
 {% include 'admin/_quick_review.html' %}
+<script src="{{ url_for('static', filename='js/bulk.js') }}"></script>
 <script>
 // پس از تأیید/رد سریع، ردیف بدون رفرش صفحه به‌روز می‌شود
 window.qrOnSuccess = function (row, data) {

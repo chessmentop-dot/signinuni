@@ -360,6 +360,70 @@ try:
         check('bank payment status untouched',
               all(x.payment_status == 'pending' for x in st.values()))
 
+    # ============= عملیات گروهی (انتخاب چند رکورد و تأیید/رد دسته‌جمعی) =============
+    r = client.get('/admin/registrations')
+    check('list has bulk UI', 'js-row-check' in r.text and 'js-check-all' in r.text
+          and 'js-bulk-bar' in r.text and 'js/bulk.js' in r.text)
+    r = client.get(f'/admin/reconciliation/batches/{bid2}')
+    check('recon batch has bulk UI', 'js-row-check' in r.text and 'js-bulk-bar' in r.text)
+
+    bulk_url = '/admin/registrations/bulk-payment'
+    r = client.post(bulk_url, headers={'X-CSRF-Token': c},
+                    json={'ids': [ids['A'], ids['B'], ids['G']], 'decision': 'approve'})
+    j = r.get_json()
+    check('bulk approve ok', r.status_code == 200 and j.get('ok') and j.get('done') == 3
+          and j.get('skipped') == 0 and j.get('failed') == 0, j)
+    with app.app_context():
+        a, b_, g_ = (R.query.get(ids[k]) for k in ('A', 'B', 'G'))
+        check('bulk approve states', all(x.payment_status == 'approved' for x in (a, b_, g_))
+              and all(x.ticket and x.ticket.status == 'issued' for x in (a, b_, g_)))
+        from app.models import AuditLog
+        check('bulk approve audited',
+              AuditLog.query.filter_by(action='bulk_payment_approve').count() >= 1)
+
+    # اجرای مجدد روی همان رکوردها → همه «قبلاً بررسی‌شده» و بدون تغییر
+    r = client.post(bulk_url, headers={'X-CSRF-Token': c},
+                    json={'ids': [ids['A'], ids['B'], ids['G']], 'decision': 'approve'})
+    j = r.get_json()
+    check('bulk approve idempotent', r.status_code == 200 and j.get('done') == 0
+          and j.get('skipped') == 3, j)
+
+    r = client.post(bulk_url, headers={'X-CSRF-Token': c},
+                    json={'ids': [ids['C'], ids['E']], 'decision': 'reject'})
+    j = r.get_json()
+    check('bulk reject ok', r.status_code == 200 and j.get('done') == 2, j)
+    with app.app_context():
+        c_, e_ = R.query.get(ids['C']), R.query.get(ids['E'])
+        check('bulk reject states', c_.payment_status == 'rejected' and e_.payment_status == 'rejected')
+        check('bulk reject audited',
+              AuditLog.query.filter_by(action='bulk_payment_reject').count() >= 1)
+
+    # ترکیبی: یک ثبت‌نام لغوشده + شناسه ناموجود → ناموفق گزارش می‌شود و بقیه سالم می‌مانند
+    with app.app_context():
+        d_ = R.query.get(ids['D'])
+        d_.is_cancelled = True
+        db.session.commit()
+    r = client.post(bulk_url, headers={'X-CSRF-Token': c},
+                    json={'ids': [ids['D'], 99999999], 'decision': 'approve'})
+    j = r.get_json()
+    check('bulk mixed failed reported', r.status_code == 200 and j.get('ok')
+          and j.get('failed') == 2 and j.get('done') == 0, j)
+    with app.app_context():
+        d2 = R.query.get(ids['D'])
+        check('bulk cancelled untouched', d2.payment_status == 'pending' and d2.is_cancelled)
+
+    # ورودی‌های نامعتبر
+    r = client.post(bulk_url, headers={'X-CSRF-Token': c},
+                    json={'ids': [ids['F']], 'decision': 'nuke'})
+    check('bulk bad decision 400', r.status_code == 400)
+    r = client.post(bulk_url, headers={'X-CSRF-Token': c}, json={'ids': [], 'decision': 'approve'})
+    check('bulk empty ids 400', r.status_code == 400)
+    r = client.post(bulk_url, headers={'X-CSRF-Token': c},
+                    json={'ids': 'not-a-list', 'decision': 'approve'})
+    check('bulk bad ids type 400', r.status_code == 400)
+    r = client.post(bulk_url, json={'ids': [ids['F']], 'decision': 'approve'})
+    check('bulk requires csrf', r.status_code == 400)
+
     # ============= تنظیمات سایت + درباره ما =============
     r = client.get('/admin/settings')
     check('settings page', r.status_code == 200 and 'تنظیمات سایت' in r.text
@@ -420,6 +484,9 @@ try:
     r = client.post(f'/admin/registrations/{rid_any}/payment/ajax',
                     headers={'X-CSRF-Token': cop}, json={'decision': 'approve'})
     check('operator 403 ajax payment', r.status_code == 403)
+    r = client.post('/admin/registrations/bulk-payment', headers={'X-CSRF-Token': cop},
+                    json={'ids': [rid_any], 'decision': 'approve'})
+    check('operator 403 bulk payment', r.status_code == 403)
     r = client.post('/admin/reconciliation/batches/1/apply',
                     data={'_csrf': cop}, follow_redirects=True)
     check('operator 403 apply', r.status_code == 403)

@@ -78,6 +78,10 @@
 {% macro recon_rows(regs) %}
   {% for reg in regs[:cap] %}
   <tr>
+    <td class="col-check">
+      <input type="checkbox" class="js-row-check" value="{{ reg.id }}"
+             title="انتخاب برای عملیات گروهی" aria-label="انتخاب {{ reg.code }}">
+    </td>
     <td><strong>{{ reg.code }}</strong></td>
     <td>{{ reg.display_name or '—' }}</td>
     <td>{{ reg.participant_mobile or '—' }}</td>
@@ -106,7 +110,7 @@
   </tr>
   {% endfor %}
   {% if regs | length > cap %}
-  <tr><td colspan="8" class="muted-note">… و {{ regs | length - cap }} مورد دیگر (در لیست ثبت‌نام‌ها با فیلتر «وضعیت تطبیق» ببینید).</td></tr>
+  <tr><td colspan="9" class="muted-note">… و {{ regs | length - cap }} مورد دیگر (در لیست ثبت‌نام‌ها با فیلتر «وضعیت تطبیق» ببینید).</td></tr>
   {% endif %}
 {% endmacro %}
 
@@ -114,7 +118,7 @@
 <div class="table-wrap">
   <table class="data-table">
     <thead>
-      <tr><th>کد پیگیری</th><th>نام</th><th>موبایل</th><th>شماره واردشده</th><th>پرداخت</th><th>مراسم</th><th>شواهد تطبیق</th><th>بررسی سریع</th></tr>
+      <tr><th class="col-check"><input type="checkbox" class="js-check-all" title="انتخاب/لغو همهٔ ردیف‌های این جدول" aria-label="انتخاب همه"></th><th>کد پیگیری</th><th>نام</th><th>موبایل</th><th>شماره واردشده</th><th>پرداخت</th><th>مراسم</th><th>شواهد تطبیق</th><th>بررسی سریع</th></tr>
     </thead>
     <tbody>{{ recon_rows(regs) }}</tbody>
   </table>
@@ -202,6 +206,8 @@
 <p class="muted-note">این واریزی‌ها یا هنوز کسی وارد نکرده، یا شماره را اشتباه وارد کرده، یا به ثبت‌نامی خارج از این محدوده مربوط هستند.</p>
 {% endif %}
 
+{% include 'admin/_bulk_bar.html' %}
+
 <div class="page-head-row">
   <form method="post" action="{{ url_for('admin.reconciliation_discard', bid=batch.id) }}" class="inline-form"
         onsubmit="return confirm('این دستهٔ تطبیق حذف شود؟ برچسب‌های از پیش ثبت‌شده تغییر نمی‌کنند و فقط رکورد دسته پاک می‌شود.')">
@@ -211,6 +217,7 @@
 {% endblock %}
 {% block scripts %}
 {% include 'admin/_quick_review.html' %}
+<script src="{{ url_for('static', filename='js/bulk.js') }}"></script>
 <script>
 // در صفحهٔ پیش‌نمایش، پس از هر تأیید/رد، شمارنده‌ها و نشان‌ها با رفرش به‌روز می‌شوند
 window.qrOnSuccess = function () { location.reload(); };

@@ -80,6 +80,8 @@ ACTION_LABELS = {
     'registration_cancel': 'لغو ثبت‌نام',
     'payment_approve': 'تأیید پرداخت',
     'payment_reject': 'رد پرداخت',
+    'bulk_payment_approve': 'تأیید گروهی پرداخت',
+    'bulk_payment_reject': 'رد گروهی پرداخت',
     'ticket_issue': 'صدور بلیت',
     'ticket_reissue': 'صدور مجدد بلیت',
     'ticket_cancel': 'لغو بلیت',

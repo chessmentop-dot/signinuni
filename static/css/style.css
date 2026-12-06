@@ -618,6 +618,22 @@ textarea { resize: vertical; }
 .tx-reasons { color: #7c2d12; font-size: .78rem; margin-top: .25rem; line-height: 1.6; }
 .chip-tx { font-family: inherit; max-width: 100%; white-space: normal; }
 
+/* ---------------- عملیات گروهی (انتخاب چند رکورد) ---------------- */
+.col-check { width: 34px; text-align: center; }
+.col-check input[type="checkbox"] {
+  width: 16px; height: 16px; cursor: pointer; accent-color: #2563eb;
+}
+.bulk-bar {
+  position: sticky; bottom: 0; z-index: 30;
+  display: flex; align-items: center; gap: .6rem; flex-wrap: wrap;
+  margin: 1rem 0; padding: .65rem 1rem;
+  background: #0f172a; color: #f1f5f9;
+  border-radius: 12px; box-shadow: 0 8px 24px rgba(2, 6, 23, .35);
+}
+.bulk-count { font-weight: 700; margin-inline-end: auto; }
+.bulk-bar .btn-ghost { color: #e2e8f0; }
+.bulk-bar .btn[disabled] { opacity: .6; cursor: wait; }
+
 /* ---------------- صفحه درباره ما ---------------- */
 .about-card { max-width: 640px; text-align: center; }
 .about-logo { font-size: 2.6rem; margin-bottom: .25rem; }

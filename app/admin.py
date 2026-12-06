@@ -613,6 +613,67 @@ def payment_review_ajax(rid):
                    ticket_status=(reg.ticket.status if reg.ticket else None))
 
 
+MAX_BULK_IDS = 500   # سقف ثبت‌نام در هر عملیات گروهی
+
+
+@bp.route('/registrations/bulk-payment', methods=['POST'])
+@admin_required
+def registrations_bulk_payment():
+    """اعمال گروهی تأیید/رد پرداخت روی رکوردهای انتخاب‌شده — فقط با فراخوانی صریح ادمین.
+
+    منطق هر رکورد دقیقاً همان تأیید/رد تکی است (_apply_payment_review): صدور بلیت
+    هنگام تأیید، ابطال بلیت هنگام رد، ثبت سوابق. رکوردهای قبلاً بررسی‌شده/لغوشده
+    «رد از عملیات» می‌شوند و وضعیت‌شان دست‌نخورده می‌ماند.
+    """
+    data = request.get_json(silent=True) or {}
+    decision = data.get('decision')
+    if decision not in ('approve', 'reject'):
+        return jsonify(ok=False, error='درخواست نامعتبر است.'), 400
+
+    raw_ids = data.get('ids')
+    if not isinstance(raw_ids, list):
+        return jsonify(ok=False, error='فهرست رکوردهای انتخابی نامعتبر است.'), 400
+    ids, seen = [], set()
+    for x in raw_ids:
+        try:
+            i = int(x)
+        except (TypeError, ValueError):
+            continue
+        if i > 0 and i not in seen:
+            seen.add(i)
+            ids.append(i)
+    if not ids:
+        return jsonify(ok=False, error='هیچ رکوردی انتخاب نشده است.'), 400
+    if len(ids) > MAX_BULK_IDS:
+        return jsonify(ok=False,
+                       error=f'حداکثر {MAX_BULK_IDS} رکورد در هر عملیات گروهی قابل انجام است.'), 400
+
+    note = (data.get('note') or '').strip()[:500]
+    regs = Registration.query.filter(Registration.id.in_(ids)).all()
+    done = skipped = failed = 0
+    errors = []
+    for reg in regs:
+        ok, msg, cat = _apply_payment_review(reg, decision, note)
+        if ok:
+            done += 1
+        elif cat == 'warn':
+            skipped += 1          # قبلاً تأیید شده — بدون تغییر
+        else:
+            failed += 1           # لغوشده یا خطای هم‌زمانی
+            errors.append(f'{reg.code}: {msg}')
+    failed += len(ids) - len(regs)   # شناسه‌های ناموجود
+
+    action = 'bulk_payment_approve' if decision == 'approve' else 'bulk_payment_reject'
+    log_action(action, entity_type='registration',
+               details={'requested': len(ids), 'done': done, 'skipped': skipped,
+                        'failed': failed})
+    db.session.commit()
+    verb = 'تأیید' if decision == 'approve' else 'رد'
+    return jsonify(ok=True, done=done, skipped=skipped, failed=failed,
+                   errors=errors[:5],
+                   message=f'{verb} گروهی انجام شد — {done} موفق، {skipped} قبلاً بررسی‌شده، {failed} ناموفق.')
+
+
 @bp.route('/registrations/<int:rid>/cancel', methods=['POST'])
 @admin_required
 def registration_cancel(rid):
