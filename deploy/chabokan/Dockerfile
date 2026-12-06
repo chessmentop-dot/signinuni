@@ -13,7 +13,7 @@
 # ============================================================
 
 # تگ sha پین شده — تغییر نکنید (بیلد تکرارپذیر)
-FROM ghcr.io/chessmentop-dot/signinuni:sha-c3ad121
+FROM ghcr.io/chessmentop-dot/signinuni:sha-db54527
 
 # اجرای root برای bind شدن روی پورت 80 و نوشتن روی دیسک ماندگار
 USER root
