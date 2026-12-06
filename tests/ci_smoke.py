@@ -5,6 +5,7 @@
 import json
 import os
 import re
+import secrets
 import sys
 import tempfile
 import traceback
@@ -258,6 +259,139 @@ try:
         check('batch deleted', ReconciliationBatch.query.count() == 0)
         check('flags kept after discard',
               sum(1 for x in R.query.all() if x.doc_match_status) == 4)
+
+    # ============= تطبیق چندعاملی (گزارش بانک با سند/مرجع/پیگیری/نام) =============
+    from app.recon import (parse_bank_file, parse_description, normalize_fa_text,
+                           name_similarity, near_number_hit)
+
+    # تست‌های واحد موتور
+    check('unit fa text', normalize_fa_text('سیده‌زهرا حسيني') == 'سیده زهرا حسینی'
+          and normalize_fa_text('علي') == 'علی')
+    check('unit name exact', name_similarity('الهام حاجی پور فرد', 'الهام حاجی پورفرد') == 1.0)
+    check('unit name partial', 0.7 < name_similarity('الهه جعفری', 'الهه جعفری دهنوی') < 1.0)
+    check('unit near hit', near_number_hit('188242133592', {'188242133578'}) is not None)
+    check('unit near miss', near_number_hit('188242999999', {'188242133578'}) is None)
+    d = parse_description('انتقال از کارت شماره: 6063731305563059 بنام: الهام حاجی پورفرد '
+                          'از درگاه اینترنتی 00019001 بانک مهر ایران - ش م: 634000569024 ش پ: 569024')
+    check('unit desc parse', d['name'] == 'الهام حاجی پورفرد' and d['ref'] == '634000569024'
+          and d['track'] == '569024')
+
+    class _FS:
+        def __init__(self, name, data):
+            self.filename = name
+            self._d = data
+
+        def read(self):
+            return self._d
+
+    # گزارش بانک‌مانند: جدول تراکنش با ستون‌های واقعی + ردیف برداشت
+    bw = openpyxl.Workbook()
+    bws = bw.active
+    bws.append([None, None, None, None, None, None, None])
+    bws.append(['مانده (ریال)', 'برداشت (ریال)', 'واریز (ریال)', None, None, 'نوع تراکنش',
+                'شرح سند', None, 'شماره سند', 'تاریخ', 'ردیف'])
+    rows_bank = [
+        [1000, 0, 500000, None, None, 'دریافت از کارت',
+         'انتقال از کارت شماره: 6037991 بنام: علی محمدی از درگاه 17592030 بانک ملی - '
+         'ش م: 634000123456 ش پ: 111222', None, '14059990000001', '1405/09/10 10:00:00', 1],
+        [1000, 0, 500000, None, None, 'دریافت از سپرده',
+         'انتقال از سپرده بلو - شماره سپرده: 611828 بنام: زهرا کریمی - شماره سند: 14059990000002',
+         None, '14059990000002', '1405/09/11 11:00:00', 2],
+        [1000, 0, 500000, None, None, 'دریافت از کارت',
+         'انتقال از کارت شماره: 6277601 بنام: سارا احمدی از درگاه 02884325 بانک ملت - '
+         'ش م: 188242111111 ش پ: 333444', None, '14059990000003', '1405/09/12 12:00:00', 3],
+        [900, 100, 0, None, None, 'انتقال به سپرده',
+         'انتقال به سپرده بلو - شماره سپرده: 611828 بنام: شخصی - شماره سند: 14059990000004',
+         None, '14059990000004', '1405/09/13 13:00:00', 4],
+    ]
+    for rr in rows_bank:
+        bws.append(rr)
+    bbuf = io.BytesIO()
+    bw.save(bbuf)
+    bbuf.seek(0)
+
+    with app.app_context():
+        def _mkreg(name, ref, status='pending'):
+            reg = R(code=f'RG-{secrets.token_hex(4).upper()}', access_token=gen_access_token(),
+                    event_id=eid, form_id=R.query.first().form_id, form_version=1,
+                    answers_json='{}', display_name=name, participant_mobile='0912000000' + str(len(name) % 10),
+                    payment_ref=ref, payment_status=status)
+            db.session.add(reg)
+            return reg
+
+        from app.models import db as _db
+        from app.helpers import gen_access_token
+        regA = _mkreg('علی محمدی', '14059990000001')            # سند دقیق → قطعی
+        regB = _mkreg('علی محمدی', '۶۳۴۰۰۰۱۲۳۴۵۶')              # ش م با ارقام فارسی → قطعی
+        regC = _mkreg('سارا احمدی', '188242111112')             # یک رقم اشتباه + نام دقیق → احتمالی
+        regD = _mkreg('سارا احمدی', '999999000111')             # نام دقیق ولی شماره بی‌ربط → چند اشاره → مشکوک
+        regE = _mkreg('محمود تستی', '555555')                   # هیچ → عدم تطبیق
+        regF = _mkreg('برداشت آزمون', '14059990000004')         # سندِ ردیف برداشت → قطعی نیست
+        regG = _mkreg('زهرا کریمی', '14059990000012')           # یک رقم اشتباه در سند واریزِ تنها → احتمالی
+        _db.session.commit()
+        ids = {n: r.id for n, r in dict(A=regA, B=regB, C=regC, D=regD, E=regE,
+                                        F=regF, G=regG).items()}
+
+    r = client.post('/admin/reconciliation/upload',
+                    data={'_csrf': c, 'event_id': '', 'file': (bbuf, 'bank.xlsx')},
+                    content_type='multipart/form-data', follow_redirects=False)
+    loc = r.headers.get('Location', '')
+    check('bank upload', r.status_code == 302 and '/admin/reconciliation/batches/' in loc, loc)
+    bid2 = loc.rstrip('/').split('/')[-1]
+
+    r = client.get(f'/admin/reconciliation/batches/{bid2}')
+    check('bank summary shown', 'تراکنش واریزی' in r.text and '1,500,000' in r.text)
+    check('bank tx info shown', '634000123456' in r.text and '111222' in r.text)
+    check('bank safety note', 'خودکار' in r.text)
+
+    r = client.post(f'/admin/reconciliation/batches/{bid2}/apply', data={'_csrf': c},
+                    follow_redirects=True)
+    check('bank apply ok', r.status_code == 200 and 'برچسب‌های تطبیق ثبت شد' in r.text)
+    with app.app_context():
+        st = {rid: R.query.get(rid) for rid in ids.values()}
+        check('bank flag exact', st[ids['A']].doc_match_status == 'match'
+              and st[ids['A']].doc_match_detail != '')
+        check('bank flag exact fa digits', st[ids['B']].doc_match_status == 'match')
+        check('bank flag likely', st[ids['C']].doc_match_status == 'likely'
+              and st[ids['G']].doc_match_status == 'likely')
+        check('bank flag suspicious multi', st[ids['D']].doc_match_status == 'suspicious')
+        check('bank flag mismatch', st[ids['E']].doc_match_status == 'mismatch')
+        check('bank withdrawal not matchable', st[ids['F']].doc_match_status != 'match')
+        check('bank payment status untouched',
+              all(x.payment_status == 'pending' for x in st.values()))
+
+    # ============= تنظیمات سایت + درباره ما =============
+    r = client.get('/admin/settings')
+    check('settings page', r.status_code == 200 and 'تنظیمات سایت' in r.text
+          and 'دانشگاه جهرم' in r.text)
+    r = client.post('/admin/settings',
+                    data={'_csrf': c, 'app_name': 'سامانه ثبت‌نام دانشگاه جهرم',
+                          'tagline': 'ثبت‌نام رویدادهای دانشکده',
+                          'about_text': 'سامانه رسمی ثبت‌نام دانشگاه جهرم',
+                          'creator_name': 'رضا باهنر',
+                          'footer_text': 'دانشگاه جهرم — آزمایشی'}, follow_redirects=True)
+    check('settings save', 'ذخیره شد' in r.text)
+    r = client.get('/about')
+    check('about page', r.status_code == 200 and 'رضا باهنر' in r.text
+          and 'دانشگاه جهرم' in r.text)
+    r = client.get('/')
+    check('nav shows custom name', 'سامانه ثبت‌نام دانشگاه جهرم' in r.text
+          and 'دانشگاه جهرم — آزمایشی' in r.text)
+    r = client.get('/lookup')   # صفحه عمومی — /login برای کاربر لاگین‌شده ریدایرکت می‌شود
+    m = re.search(r'<title>(.*?)</title>', r.text, re.S)
+    check('public title custom', bool(m) and 'دانشگاه جهرم' in m.group(1))
+    # خالی گذاشتن فیلدها → بازگشت به پیش‌فرض
+    r = client.post('/admin/settings',
+                    data={'_csrf': c, 'app_name': 'سامانه ثبت‌نام دانشگاه جهرم',
+                          'tagline': '', 'about_text': '', 'creator_name': '',
+                          'footer_text': ''}, follow_redirects=True)
+    r = client.get('/about')
+    check('settings fallback to defaults', 'رضا باهنر' in r.text)   # پیش‌فرض سازنده
+
+    # صفحات خطا باید با تنظیمات سایت رندر شوند (بدون خطای متغیر site) — به‌عنوان ادمین تا به 404 برسد
+    r = client.get('/admin/reconciliation/batches/999999')
+    check('404 page renders with branding', r.status_code == 404
+          and 'دانشگاه جهرم' in r.text)
 
     # ================= نقش‌ها =================
     r = client.get('/admin/users')

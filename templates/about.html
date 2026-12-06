@@ -1,0 +1,18 @@
+{% extends 'base.html' %}
+{% block title %}درباره ما — {{ site.app_name }}{% endblock %}
+{% block content %}
+<div class="auth-card about-card">
+  <div class="about-logo">🎓</div>
+  <h1 class="auth-title">{{ s.app_name }}</h1>
+  <p class="auth-sub">{{ s.tagline }}</p>
+  <div class="about-body">
+    {{ s.about_text | escape | replace('\n', '<br>') | safe }}
+  </div>
+  <table class="kv-table">
+    <tr><th>مربوط به</th><td>دانشگاه جهرم</td></tr>
+    <tr><th>سازنده و توسعه‌دهنده</th><td><strong>{{ s.creator_name }}</strong></td></tr>
+    <tr><th>امکانات سامانه</th><td>ثبت‌نام آنلاین، فرم‌ساز پویا، بررسی پرداخت، تطبیق واریزی‌های بانکی و صدور بلیت QR</td></tr>
+  </table>
+  <a class="btn btn-outline btn-block" href="{{ url_for('public.home') }}">بازگشت به صفحه اصلی</a>
+</div>
+{% endblock %}

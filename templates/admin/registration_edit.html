@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 {% from '_macros.html' import render_field, csrf_input %}
-{% block title %}ویرایش ثبت‌نام {{ reg.code }} — {{ config['APP_NAME'] }}{% endblock %}
+{% block title %}ویرایش ثبت‌نام {{ reg.code }} — {{ site.app_name }}{% endblock %}
 {% block content %}
 <div class="page-head">
   <a class="back-link" href="{{ url_for('admin.registration_detail', rid=reg.id) }}">→ بازگشت به جزئیات ثبت‌نام</a>

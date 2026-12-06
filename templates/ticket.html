@@ -1,10 +1,10 @@
 {% extends 'base.html' %}
-{% block title %}بلیت {{ reg.code }} — {{ config['APP_NAME'] }}{% endblock %}
+{% block title %}بلیت {{ reg.code }} — {{ site.app_name }}{% endblock %}
 {% block bodyclass %}ticket-page{% endblock %}
 {% block content %}
 <div class="ticket-card" id="ticket-card">
   <div class="ticket-head">
-    <div class="ticket-org">SigninUni</div>
+    <div class="ticket-org">{{ site.app_name }}</div>
     <h1 class="ticket-title">{{ reg.event.title }}</h1>
   </div>
   <div class="ticket-body">

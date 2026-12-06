@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% block title %}{{ 'ویرایش مراسم' if event else 'مراسم جدید' }} — {{ config['APP_NAME'] }}{% endblock %}
+{% block title %}{{ 'ویرایش مراسم' if event else 'مراسم جدید' }} — {{ site.app_name }}{% endblock %}
 {% block content %}
 <div class="page-head">
   <a class="back-link" href="{{ url_for('admin.events') }}">→ بازگشت به مراسم‌ها</a>

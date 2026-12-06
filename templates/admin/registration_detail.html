@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 {% from '_macros.html' import payment_badge, ticket_badge, csrf_input %}
-{% block title %}ثبت‌نام {{ reg.code }} — {{ config['APP_NAME'] }}{% endblock %}
+{% block title %}ثبت‌نام {{ reg.code }} — {{ site.app_name }}{% endblock %}
 {% block content %}
 <div class="page-head">
   <a class="back-link" href="{{ url_for('admin.registrations') }}">→ بازگشت به ثبت‌نام‌ها</a>

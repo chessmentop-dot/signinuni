@@ -1,133 +1,137 @@
 {% extends 'base.html' %}
-{% from '_macros.html' import payment_badge, ticket_badge, csrf_input %}
-{% block title %}پیش‌نمایش تطبیق #{{ batch.id }} — {{ config['APP_NAME'] }}{% endblock %}
+{% from '_macros.html' import payment_badge, doc_match_badge, csrf_input %}
+{% block title %}پیش‌نمایش تطبیق #{{ batch.id }} — {{ site.app_name }}{% endblock %}
 {% block content %}
+{% set matched_total = groups.match | length + groups.likely | length + groups.suspicious | length + groups.mismatch | length + groups.no_doc | length %}
 <div class="page-head">
   <a class="back-link" href="{{ url_for('admin.reconciliation') }}">→ بازگشت به تطبیق واریزی‌ها</a>
 </div>
 
-<h1 class="page-title">پیش‌نمایش تطبیق سندها</h1>
+<h1 class="page-title">پیش‌نمایش تطبیق واریزی‌ها</h1>
 <div class="muted-note">
-  فایل: <strong>{{ batch.filename or '—' }}</strong> — تعداد سند: {{ batch.numbers_count }} —
+  فایل: <strong>{{ batch.filename or '—' }}</strong> —
   محدوده: {{ 'همهٔ مراسم‌ها' if not batch.event_id else (batch.event.title | truncate(40) if batch.event else 'مراسم حذف‌شده') }} —
   {{ batch.created_at | jdt('%Y-%m-%d %H:%M') }}
+  {% if recon_summary and recon_summary.get('mode') == 'bank_statement' %}
+    — 🧾 {{ recon_summary.get('deposits', 0) }} تراکنش واریزی
+    {% if recon_summary.get('total_amount') %}به جمع {{ '{:,}'.format(recon_summary.get('total_amount')) }} ریال{% endif %}
+    ({{ recon_summary.get('date_from', '') }} تا {{ recon_summary.get('date_to', '') }})
+  {% else %}
+    — فایل به‌صورت «فهرست سادهٔ شماره سند» پردازش شد (تطبیق فقط دقیق).
+  {% endif %}
 </div>
 
 <div class="alert alert-warn">
   هیچ پرداختی به‌صورت خودکار تأیید یا رد نمی‌شود. تأیید یا رد هر فرد فقط با کلیک روی دکمه‌های همان ردیف و
-  تأیید در پنجرهٔ بازشده انجام می‌شود.
+  تأیید در پنجرهٔ بازشده انجام می‌شود؛ برچسب‌ها فقط راهنمای ادمین هستند.
+  «تطبیق قطعی» یعنی شماره دقیقاً برابر است؛ «تطبیق احتمالی» یعنی نام واریزکننده دقیق/بسیار مشابه
+  (+ شمارهٔ نزدیک — احتمال تایپ اشتباه)؛ «مشکوک» یعنی شواهد ناقص است و دستی بررسی شود.
 </div>
 
 <div class="recon-stats">
-  <span class="badge badge-ok">✅ تطبیق یافته: {{ groups.match | length }}</span>
-  <span class="badge badge-warn">⚠️ عدم تطبیق: {{ groups.mismatch | length }}</span>
+  <span class="badge badge-ok">✅ تطبیق قطعی: {{ groups.match | length }}</span>
+  <span class="badge badge-info">🟢 تطبیق احتمالی: {{ groups.likely | length }}</span>
+  <span class="badge badge-warn">⚠️ مشکوک: {{ groups.suspicious | length }}</span>
+  <span class="badge badge-danger">✗ عدم تطبیق: {{ groups.mismatch | length }}</span>
   <span class="badge badge-muted">➖ بدون شماره سند: {{ groups.no_doc | length }}</span>
   <span class="badge badge-info">♻️ منطبق با بررسی‌شده‌ها: {{ groups.reviewed | length }}</span>
-  <span class="badge badge-muted">🔢 سند بدون ثبت‌نام: {{ groups.unused | length }}</span>
+  <span class="badge badge-muted">🔢 واریزی بدون ثبت‌نام: {{ unused | length }}</span>
 </div>
 
 {% if batch.status == 'preview' %}
 <div class="detail-card apply-card">
   <form method="post" action="{{ url_for('admin.reconciliation_apply', bid=batch.id) }}"
-        onsubmit="return confirm('فلگ‌های تطبیق برای {{ (groups.match | length) + (groups.mismatch | length) + (groups.no_doc | length) }} ثبت‌نامِ در انتظار بررسی ذخیره شود؟ هیچ پرداختی خودکار تأیید یا رد نمی‌شود و فقط نشان ✅/⚠️/➖ در لیست ثبت‌نام‌ها ثبت می‌گردد.')">
+        onsubmit="return confirm('برچسب‌های تطبیق برای {{ matched_total }} ثبت‌نامِ در انتظار بررسی ذخیره شود؟ هیچ پرداختی خودکار تأیید یا رد نمی‌شود و فقط برچسب ✅/🟢/⚠️/✗/➖ و شواهد آن در لیست ثبت‌نام‌ها ثبت می‌گردد.')">
     {{ csrf_input() }}
     <div class="btn-row">
-      <button class="btn btn-primary">💾 ثبت فلگ‌ها در لیست ثبت‌نام‌ها (فقط فلگ — بدون تغییر وضعیت پرداخت)</button>
+      <button class="btn btn-primary">💾 ثبت برچسب‌ها در لیست ثبت‌نام‌ها (فقط برچسب — بدون تغییر وضعیت پرداخت)</button>
     </div>
-    <div class="field-help">پس از ثبت، نشان‌ها در ستون «تطبیق سند» لیست ثبت‌نام‌ها دیده می‌شوند و می‌توانید با فیلتر «عدم تطبیق» فقط موارد مشکوک را ببینید. این عملیات قابل انجام مجدد است و در سوابق ثبت می‌شود.</div>
+    <div class="field-help">پس از ثبت، برچسب‌ها در ستون «تطبیق سند» لیست ثبت‌نام‌ها و خروجی CSV دیده می‌شوند و با فیلتر «مشکوک» می‌توانید فقط موارد نیازمند بررسی دستی را ببینید.</div>
   </form>
 </div>
 {% else %}
 <div class="alert alert-success">
-  فلگ‌های این دسته قبلاً ثبت شده است ({{ batch.applied_at | jdt('%Y-%m-%d %H:%M') }}). مقایسهٔ زیر بر اساس وضعیت فعلی ثبت‌نام‌ها بازمحاسبه شده است.
+  برچسب‌های این دسته قبلاً ثبت شده است ({{ batch.applied_at | jdt('%Y-%m-%d %H:%M') }}). مقایسهٔ زیر بر اساس وضعیت فعلی ثبت‌نام‌ها بازمحاسبه شده است.
 </div>
 {% endif %}
 
-<h2 class="section-title">✅ تطبیق یافته — سندشان در فایل شما بود ({{ groups.match | length }})</h2>
-{% if groups.match %}
-<div class="table-wrap">
-  <table class="data-table">
-    <thead>
-      <tr><th>کد پیگیری</th><th>نام</th><th>موبایل</th><th>شماره سند</th><th>پرداخت</th><th>مراسم</th><th>بررسی سریع</th></tr>
-    </thead>
-    <tbody>
-      {% for reg in groups.match[:cap] %}
-      <tr>
-        <td><strong>{{ reg.code }}</strong></td>
-        <td>{{ reg.display_name or '—' }}</td>
-        <td>{{ reg.participant_mobile or '—' }}</td>
-        <td>{{ reg.payment_ref }}</td>
-        <td class="js-payment-cell">{{ payment_badge(reg.payment_status) }}</td>
-        <td>{{ reg.event.title | truncate(20) }}</td>
-        <td class="actions-cell">
-          {% if reg.payment_status != 'approved' %}
-            <button type="button" class="btn btn-sm qr-approve js-quick-review"
-                    data-decision="approve" data-rid="{{ reg.id }}"
-                    data-code="{{ reg.code }}" data-name="{{ reg.display_name }}"
-                    data-ref="{{ reg.payment_ref }}">✓ تأیید</button>
-          {% endif %}
-          {% if reg.payment_status != 'rejected' %}
-            <button type="button" class="btn btn-sm btn-danger js-quick-review"
-                    data-decision="reject" data-rid="{{ reg.id }}"
-                    data-code="{{ reg.code }}" data-name="{{ reg.display_name }}"
-                    data-ref="{{ reg.payment_ref }}">✗ رد</button>
-          {% endif %}
-          <a class="btn btn-ghost btn-sm" href="{{ url_for('admin.registration_detail', rid=reg.id) }}">جزئیات</a>
-        </td>
-      </tr>
-      {% endfor %}
-      {% if groups.match | length > cap %}
-      <tr><td colspan="7" class="muted-note">… و {{ groups.match | length - cap }} مورد دیگر (در لیست ثبت‌نام‌ها با فیلتر «تطبیق یافته» ببینید).</td></tr>
-      {% endif %}
-    </tbody>
-  </table>
-</div>
-{% else %}
-<p class="muted-note">هیچ ثبت‌نام در انتظار بررسی‌ای با سندهای فایل شما مطابقت نداشت.</p>
-{% endif %}
+{% macro tx_line(reg_id) %}
+  {% set m = meta.get(reg_id) %}
+  {% if m and m.get('tx') %}
+    {% set tx = m.get('tx') %}
+    <div class="tx-line">
+      {% if tx.get('name') %}<span>👤 {{ tx['name'] }}</span>{% endif %}
+      {% if tx.get('doc') %}<span>سند: {{ tx['doc'] }}</span>{% endif %}
+      {% if tx.get('ref') %}<span>مرجع: {{ tx['ref'] }}</span>{% endif %}
+      {% if tx.get('track') %}<span>پیگیری: {{ tx['track'] }}</span>{% endif %}
+      {% if tx.get('amount') is not none %}<span>مبلغ: {{ '{:,}'.format(tx['amount']) }} ریال</span>{% endif %}
+      {% if tx.get('date') %}<span>🕒 {{ tx['date'] }}</span>{% endif %}
+    </div>
+    {% if m.get('reasons') %}
+      <div class="tx-reasons">{% for r in m['reasons'] %}• {{ r }}<br>{% endfor %}</div>
+    {% endif %}
+  {% elif m %}
+    <div class="tx-reasons">{{ m.get('detail') }}</div>
+  {% endif %}
+{% endmacro %}
 
-<h2 class="section-title">⚠️ عدم تطبیق — سندشان در فایل شما نبود، دستی بررسی کنید ({{ groups.mismatch | length }})</h2>
-{% if groups.mismatch %}
+{% macro recon_rows(regs) %}
+  {% for reg in regs[:cap] %}
+  <tr>
+    <td><strong>{{ reg.code }}</strong></td>
+    <td>{{ reg.display_name or '—' }}</td>
+    <td>{{ reg.participant_mobile or '—' }}</td>
+    <td>{{ reg.payment_ref }}</td>
+    <td class="js-payment-cell">{{ payment_badge(reg.payment_status) }}</td>
+    <td>{{ reg.event.title | truncate(20) }}</td>
+    <td class="match-cell">
+      {{ doc_match_badge(meta.get(reg.id, {}).get('status', '')) }}
+      {{ tx_line(reg.id) }}
+    </td>
+    <td class="actions-cell">
+      {% if reg.payment_status != 'approved' %}
+        <button type="button" class="btn btn-sm qr-approve js-quick-review"
+                data-decision="approve" data-rid="{{ reg.id }}"
+                data-code="{{ reg.code }}" data-name="{{ reg.display_name }}"
+                data-ref="{{ reg.payment_ref }}">✓ تأیید</button>
+      {% endif %}
+      {% if reg.payment_status != 'rejected' %}
+        <button type="button" class="btn btn-sm btn-danger js-quick-review"
+                data-decision="reject" data-rid="{{ reg.id }}"
+                data-code="{{ reg.code }}" data-name="{{ reg.display_name }}"
+                data-ref="{{ reg.payment_ref }}">✗ رد</button>
+      {% endif %}
+      <a class="btn btn-ghost btn-sm" href="{{ url_for('admin.registration_detail', rid=reg.id) }}">جزئیات</a>
+    </td>
+  </tr>
+  {% endfor %}
+  {% if regs | length > cap %}
+  <tr><td colspan="8" class="muted-note">… و {{ regs | length - cap }} مورد دیگر (در لیست ثبت‌نام‌ها با فیلتر «وضعیت تطبیق» ببینید).</td></tr>
+  {% endif %}
+{% endmacro %}
+
+{% macro recon_table(regs) %}
 <div class="table-wrap">
   <table class="data-table">
     <thead>
-      <tr><th>کد پیگیری</th><th>نام</th><th>موبایل</th><th>شماره سند</th><th>پرداخت</th><th>مراسم</th><th>بررسی سریع</th></tr>
+      <tr><th>کد پیگیری</th><th>نام</th><th>موبایل</th><th>شماره واردشده</th><th>پرداخت</th><th>مراسم</th><th>شواهد تطبیق</th><th>بررسی سریع</th></tr>
     </thead>
-    <tbody>
-      {% for reg in groups.mismatch[:cap] %}
-      <tr>
-        <td><strong>{{ reg.code }}</strong></td>
-        <td>{{ reg.display_name or '—' }}</td>
-        <td>{{ reg.participant_mobile or '—' }}</td>
-        <td>{{ reg.payment_ref }}</td>
-        <td class="js-payment-cell">{{ payment_badge(reg.payment_status) }}</td>
-        <td>{{ reg.event.title | truncate(20) }}</td>
-        <td class="actions-cell">
-          {% if reg.payment_status != 'approved' %}
-            <button type="button" class="btn btn-sm qr-approve js-quick-review"
-                    data-decision="approve" data-rid="{{ reg.id }}"
-                    data-code="{{ reg.code }}" data-name="{{ reg.display_name }}"
-                    data-ref="{{ reg.payment_ref }}">✓ تأیید</button>
-          {% endif %}
-          {% if reg.payment_status != 'rejected' %}
-            <button type="button" class="btn btn-sm btn-danger js-quick-review"
-                    data-decision="reject" data-rid="{{ reg.id }}"
-                    data-code="{{ reg.code }}" data-name="{{ reg.display_name }}"
-                    data-ref="{{ reg.payment_ref }}">✗ رد</button>
-          {% endif %}
-          <a class="btn btn-ghost btn-sm" href="{{ url_for('admin.registration_detail', rid=reg.id) }}">جزئیات</a>
-        </td>
-      </tr>
-      {% endfor %}
-      {% if groups.mismatch | length > cap %}
-      <tr><td colspan="7" class="muted-note">… و {{ groups.mismatch | length - cap }} مورد دیگر (در لیست ثبت‌نام‌ها با فیلتر «عدم تطبیق» ببینید).</td></tr>
-      {% endif %}
-    </tbody>
+    <tbody>{{ recon_rows(regs) }}</tbody>
   </table>
 </div>
-{% else %}
-<p class="muted-note">همهٔ سندهای ثبت‌نام‌های در انتظار بررسی با فایل شما منطبق بود.</p>
-{% endif %}
+{% endmacro %}
+
+<h2 class="section-title">✅ تطبیق قطعی — شماره دقیقاً با واریزی برابر است ({{ groups.match | length }})</h2>
+{% if groups.match %}{{ recon_table(groups.match) }}{% else %}<p class="muted-note">موردی در این گروه نیست.</p>{% endif %}
+
+<h2 class="section-title">🟢 تطبیق احتمالی — نام واریزکننده دقیق/بسیار مشابه (+ شماره نزدیک) ({{ groups.likely | length }})</h2>
+{% if groups.likely %}{{ recon_table(groups.likely) }}{% else %}<p class="muted-note">موردی در این گروه نیست.</p>{% endif %}
+
+<h2 class="section-title">⚠️ مشکوک — شواهد ناقص؛ دستی بررسی کنید ({{ groups.suspicious | length }})</h2>
+{% if groups.suspicious %}{{ recon_table(groups.suspicious) }}{% else %}<p class="muted-note">موردی در این گروه نیست.</p>{% endif %}
+
+<h2 class="section-title">✗ عدم تطبیق — هیچ هم‌خوانی پیدا نشد ({{ groups.mismatch | length }})</h2>
+{% if groups.mismatch %}{{ recon_table(groups.mismatch) }}{% else %}<p class="muted-note">موردی در این گروه نیست.</p>{% endif %}
 
 <h2 class="section-title">➖ در انتظار بررسی بدون شماره سند ({{ groups.no_doc | length }})</h2>
 {% if groups.no_doc %}
@@ -148,30 +152,36 @@
       </tr>
       {% endfor %}
       {% if groups.no_doc | length > cap %}
-      <tr><td colspan="6" class="muted-note">… و {{ groups.no_doc | length - cap }} مورد دیگر (در لیست ثبت‌نام‌ها با فیلتر «بدون شماره سند» ببینید).</td></tr>
+      <tr><td colspan="6" class="muted-note">… و {{ groups.no_doc | length - cap }} مورد دیگر.</td></tr>
       {% endif %}
     </tbody>
   </table>
 </div>
-{% else %}
-<p class="muted-note">همهٔ ثبت‌نام‌های در انتظار بررسی شماره سند دارند.</p>
-{% endif %}
+{% else %}<p class="muted-note">همهٔ ثبت‌نام‌های در انتظار بررسی شماره سند دارند.</p>{% endif %}
 
 {% if groups.reviewed %}
-<h2 class="section-title">♻️ سندهای فایل شما که به ثبت‌نام‌های بررسی‌شده می‌رسند ({{ groups.reviewed | length }})</h2>
+<h2 class="section-title">♻️ سندهایی که به ثبت‌نام‌های بررسی‌شده می‌رسند ({{ groups.reviewed | length }})</h2>
 <div class="table-wrap">
   <table class="data-table">
     <thead>
-      <tr><th>کد پیگیری</th><th>نام</th><th>شماره سند</th><th>وضعیت فعلی</th><th>مراسم</th></tr>
+      <tr><th>کد پیگیری</th><th>نام</th><th>شماره واردشده</th><th>وضعیت فعلی</th><th>واریزی متناظر</th></tr>
     </thead>
     <tbody>
       {% for reg in groups.reviewed[:cap] %}
+      {% set m = meta.get(reg.id) %}
       <tr>
         <td><strong>{{ reg.code }}</strong></td>
         <td>{{ reg.display_name or '—' }}</td>
         <td>{{ reg.payment_ref }}</td>
         <td>{{ payment_badge(reg.payment_status) }}</td>
-        <td>{{ reg.event.title | truncate(24) }}</td>
+        <td>
+          {% if m and m.get('tx') %}
+            {% set tx = m['tx'] %}
+            {% if tx.get('name') %}👤 {{ tx['name'] }} — {% endif %}
+            {% if tx.get('amount') is not none %}{{ '{:,}'.format(tx['amount']) }} ریال{% endif %}
+            {% if tx.get('date') %} — 🕒 {{ tx['date'] }}{% endif %}
+          {% else %}—{% endif %}
+        </td>
       </tr>
       {% endfor %}
     </tbody>
@@ -180,17 +190,21 @@
 <p class="muted-note">این موارد قبلاً تأیید یا رد شده‌اند و فقط برای اطلاع شما نمایش داده می‌شوند.</p>
 {% endif %}
 
-{% if groups.unused %}
-<h2 class="section-title">🔢 شماره‌های فایل شما که به هیچ ثبت‌نامی نرسیدند ({{ groups.unused | length }})</h2>
+{% if unused %}
+<h2 class="section-title">🔢 واریزی‌های فایل که به هیچ ثبت‌نامی نرسیدند ({{ unused | length }})</h2>
 <div class="chips-box">
-  {% for n in groups.unused %}<span class="chip">{{ n }}</span>{% endfor %}
+  {% for tx in unused %}
+  <span class="chip chip-tx" title="{{ tx.get('kind') or '' }}">
+    {% if tx.get('name') %}👤 {{ tx['name'] }} — {% endif %}سند: {{ tx['doc'] }}{% if tx.get('amount') is not none %} — {{ '{:,}'.format(tx['amount']) }} ریال{% endif %}
+  </span>
+  {% endfor %}
 </div>
-<p class="muted-note">این شماره‌ها یا هنوز کسی وارد نکرده یا اشتباهی در فایل آمده‌اند.</p>
+<p class="muted-note">این واریزی‌ها یا هنوز کسی وارد نکرده، یا شماره را اشتباه وارد کرده، یا به ثبت‌نامی خارج از این محدوده مربوط هستند.</p>
 {% endif %}
 
 <div class="page-head-row">
   <form method="post" action="{{ url_for('admin.reconciliation_discard', bid=batch.id) }}" class="inline-form"
-        onsubmit="return confirm('این دستهٔ تطبیق حذف شود؟ فلگ‌های از پیش ثبت‌شده تغییر نمی‌کنند و فقط رکورد دسته پاک می‌شود.')">
+        onsubmit="return confirm('این دستهٔ تطبیق حذف شود؟ برچسب‌های از پیش ثبت‌شده تغییر نمی‌کنند و فقط رکورد دسته پاک می‌شود.')">
     {{ csrf_input() }}<button class="btn btn-outline btn-sm">🗑 حذف این دسته</button>
   </form>
 </div>

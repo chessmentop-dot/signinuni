@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
-{% from '_macros.html' import payment_badge, ticket_badge %}
-{% block title %}ثبت‌نام‌ها — {{ config['APP_NAME'] }}{% endblock %}
+{% from '_macros.html' import payment_badge, ticket_badge, doc_match_badge %}
+{% block title %}ثبت‌نام‌ها — {{ site.app_name }}{% endblock %}
 {% block content %}
 <h1 class="page-title">مدیریت ثبت‌نام‌ها</h1>
 
@@ -20,8 +20,10 @@
   </select>
   <select name="doc_match">
     <option value="all" {{ 'selected' if args.get('doc_match', 'all') == 'all' }}>همه سندها</option>
-    <option value="match" {{ 'selected' if args.get('doc_match') == 'match' }}>تطبیق یافته ✅</option>
-    <option value="mismatch" {{ 'selected' if args.get('doc_match') == 'mismatch' }}>عدم تطبیق ⚠️</option>
+    <option value="match" {{ 'selected' if args.get('doc_match') == 'match' }}>تطبیق قطعی ✅</option>
+    <option value="likely" {{ 'selected' if args.get('doc_match') == 'likely' }}>تطبیق احتمالی 🟢</option>
+    <option value="suspicious" {{ 'selected' if args.get('doc_match') == 'suspicious' }}>مشکوک ⚠️</option>
+    <option value="mismatch" {{ 'selected' if args.get('doc_match') == 'mismatch' }}>عدم تطبیق ✗</option>
     <option value="no_doc" {{ 'selected' if args.get('doc_match') == 'no_doc' }}>بدون شماره سند ➖</option>
     <option value="none" {{ 'selected' if args.get('doc_match') == 'none' }}>هنوز تطبیق نشده</option>
   </select>
@@ -78,10 +80,8 @@
           <td>{{ reg.participant_mobile or '—' }}</td>
           <td>{{ reg.payment_ref or '—' }}</td>
           <td>
-            {% if reg.doc_match_status == 'match' %}<span class="badge badge-ok" title="شماره سند در فایل واریزی شما یافت شد">✅ تطبیق</span>
-            {% elif reg.doc_match_status == 'mismatch' %}<span class="badge badge-warn" title="شماره سند در فایل واریزی شما نبود — دستی بررسی کنید">⚠️ عدم تطبیق</span>
-            {% elif reg.doc_match_status == 'no_doc' %}<span class="badge badge-muted" title="کاربر شماره سندی وارد نکرده است">بدون سند</span>
-            {% else %}<span class="badge badge-muted">—</span>{% endif %}
+            {{ doc_match_badge(reg.doc_match_status) }}
+            {% if reg.doc_match_detail %}<div class="match-detail" title="{{ reg.doc_match_detail }}">{{ reg.doc_match_detail | truncate(60) }}</div>{% endif %}
           </td>
           <td class="js-payment-cell">{{ payment_badge(reg.payment_status) }}</td>
           <td class="js-ticket-cell">

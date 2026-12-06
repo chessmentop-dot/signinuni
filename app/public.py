@@ -21,6 +21,13 @@ def home():
     return render_template('home.html', events=events)
 
 
+@bp.route('/about')
+def about():
+    """صفحه درباره ما — نام برنامه، متن درباره و نام سازنده (از تنظیمات پنل)."""
+    from .helpers import get_settings
+    return render_template('about.html', s=get_settings())
+
+
 @bp.route('/e/<int:eid>')
 def event_page(eid):
     event = Event.query.get_or_404(eid)

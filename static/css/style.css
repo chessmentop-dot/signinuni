@@ -607,3 +607,25 @@ textarea { resize: vertical; }
   background: #fff; border: 1px solid #cbd5e1; border-radius: 999px;
   padding: .15rem .65rem; font-size: .85rem; font-family: ui-monospace, monospace;
 }
+
+/* ---------------- شواهد تطبیق چندعاملی ---------------- */
+.match-cell { min-width: 260px; font-size: .88rem; }
+.match-detail { color: #64748b; font-size: .78rem; margin-top: .15rem; line-height: 1.5; }
+.tx-line {
+  display: flex; flex-wrap: wrap; gap: .25rem .75rem;
+  color: #334155; font-size: .8rem; margin-top: .3rem;
+}
+.tx-reasons { color: #7c2d12; font-size: .78rem; margin-top: .25rem; line-height: 1.6; }
+.chip-tx { font-family: inherit; max-width: 100%; white-space: normal; }
+
+/* ---------------- صفحه درباره ما ---------------- */
+.about-card { max-width: 640px; text-align: center; }
+.about-logo { font-size: 2.6rem; margin-bottom: .25rem; }
+.about-body { text-align: right; color: #334155; line-height: 1.9; margin: 1rem 0; }
+.footer-sep { margin: 0 .5rem; color: #94a3b8; }
+.footer a { color: #2563eb; text-decoration: none; }
+.footer a:hover { text-decoration: underline; }
+.brand span {
+  max-width: 320px; overflow: hidden; text-overflow: ellipsis;
+  white-space: nowrap; display: inline-block; vertical-align: bottom;
+}

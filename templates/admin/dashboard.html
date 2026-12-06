@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% block title %}داشبورد — {{ config['APP_NAME'] }}{% endblock %}
+{% block title %}داشبورد — {{ site.app_name }}{% endblock %}
 {% block head %}
   <script src="{{ url_for('static', filename='vendor/chart.umd.min.js') }}"></script>
 {% endblock %}

@@ -1,0 +1,45 @@
+{% extends 'base.html' %}
+{% from '_macros.html' import csrf_input %}
+{% block title %}تنظیمات سایت — {{ site.app_name }}{% endblock %}
+{% block content %}
+<h1 class="page-title">تنظیمات سایت</h1>
+
+<div class="alert alert-info">
+  مقادیر این صفحه بلافاصله در همهٔ صفحات (نوار بالای سایت، عنوان صفحات، صفحهٔ درباره ما، فوتر و بلیت‌ها)
+  اعمال می‌شود و در سوابق عملیات ثبت می‌گردد. برای بازگرداندن مقدار پیش‌فرض، فیلد را خالی بگذارید.
+</div>
+
+<div class="detail-card">
+  <form method="post" action="{{ url_for('admin.site_settings_save') }}">
+    {{ csrf_input() }}
+    <div class="form-field">
+      <label class="field-label" for="s-app-name">نام برنامه <span class="req">*</span></label>
+      <input type="text" id="s-app-name" name="app_name" maxlength="120" value="{{ s.app_name }}">
+      <div class="field-help">مثلاً: سامانه ثبت‌نام دانشگاه جهرم — در نوار بالای سایت و عنوان صفحات نمایش داده می‌شود.</div>
+    </div>
+    <div class="form-field">
+      <label class="field-label" for="s-tagline">شعار / توضیح کوتاه</label>
+      <input type="text" id="s-tagline" name="tagline" maxlength="200" value="{{ s.tagline }}">
+      <div class="field-help">یک جملهٔ کوتاه زیر نام برنامه در صفحه درباره ما.</div>
+    </div>
+    <div class="form-field">
+      <label class="field-label" for="s-about">متن «درباره ما»</label>
+      <textarea id="s-about" name="about_text" rows="5" maxlength="2000">{{ s.about_text }}</textarea>
+      <div class="field-help">متن معرفی سامانه در صفحه «درباره ما» (حداکثر ۲۰۰۰ نویسه).</div>
+    </div>
+    <div class="form-field">
+      <label class="field-label" for="s-creator">نام سازنده / توسعه‌دهنده</label>
+      <input type="text" id="s-creator" name="creator_name" maxlength="80" value="{{ s.creator_name }}">
+      <div class="field-help">در صفحه درباره ما نمایش داده می‌شود.</div>
+    </div>
+    <div class="form-field">
+      <label class="field-label" for="s-footer">متن فوتر</label>
+      <input type="text" id="s-footer" name="footer_text" maxlength="120" value="{{ s.footer_text }}">
+      <div class="field-help">پایین همهٔ صفحات سایت.</div>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-primary">💾 ذخیره تنظیمات</button>
+    </div>
+  </form>
+</div>
+{% endblock %}

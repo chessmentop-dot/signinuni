@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 {% from '_macros.html' import render_field, csrf_input %}
-{% block title %}ثبت‌نام دستی — {{ config['APP_NAME'] }}{% endblock %}
+{% block title %}ثبت‌نام دستی — {{ site.app_name }}{% endblock %}
 {% block content %}
 <div class="page-head">
   <a class="back-link" href="{{ url_for('admin.registrations') }}">→ بازگشت به ثبت‌نام‌ها</a>

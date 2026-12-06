@@ -1,4 +1,4 @@
-"""Flask Application Factory — سامانه SigninUni."""
+"""Flask Application Factory — سامانه ثبت‌نام دانشگاه جهرم."""
 import hashlib
 import os
 import secrets
@@ -46,6 +46,12 @@ def _ensure_sqlite_columns():
              'ALTER TABLE registrations ADD COLUMN doc_match_batch_id INTEGER'),
             ('doc_match_at',
              'ALTER TABLE registrations ADD COLUMN doc_match_at DATETIME'),
+            ('doc_match_detail',
+             "ALTER TABLE registrations ADD COLUMN doc_match_detail VARCHAR(500) DEFAULT ''"),
+        ],
+        'reconciliation_batches': [
+            ('transactions_json',
+             "ALTER TABLE reconciliation_batches ADD COLUMN transactions_json TEXT DEFAULT ''"),
         ],
     }
     raw = db.engine.raw_connection()
@@ -86,7 +92,7 @@ def create_app():
         DATA_DIR=data_dir,
         UPLOAD_DIR=upload_dir,
         PUBLIC_BASE_URL=os.environ.get('PUBLIC_BASE_URL', '').rstrip('/'),
-        APP_NAME='سامانه ثبت‌نام و بلیت SigninUni',
+        APP_NAME='سامانه ثبت‌نام دانشگاه جهرم',   # از پنل (تنظیمات سایت) قابل تغییر است
     )
 
     db.init_app(app)
@@ -144,6 +150,17 @@ def create_app():
         TICKET_LABELS=TICKET_LABELS,
     )
 
+    @app.context_processor
+    def inject_site_settings():
+        """تنظیمات نمایشی سایت (نام برنامه، درباره ما، سازنده و …) در همهٔ قالب‌ها."""
+        from .helpers import get_settings
+        return {'site': get_settings()}
+
+    @app.template_filter('doc_match_label')
+    def _doc_match_label(value):
+        from .helpers import DOC_MATCH_LABELS
+        return DOC_MATCH_LABELS.get(value, '—')
+
     @app.template_filter('jdt')
     def _jdt(value, fmt='%Y-%m-%d %H:%M'):
         return jdt(value, fmt)
@@ -170,13 +187,23 @@ def create_app():
     app.register_blueprint(admin_bp)
 
     # ----------------------------------------------------------- صفحات خطا
+    # نکته: حتماً با render_template رندر شود تا context processorها (مثل site) اعمال شوند؛
+    # jinja_env.get_template مستقیم، متغیرهای عمومی قالب را ندارد.
     @app.errorhandler(403)
     def _403(e):
-        return app.jinja_env.get_template('errors/403.html').render(), 403
+        from flask import render_template
+        try:
+            return render_template('errors/403.html'), 403
+        except Exception:
+            return 'دسترسی غیرمجاز است.', 403
 
     @app.errorhandler(404)
     def _404(e):
-        return app.jinja_env.get_template('errors/404.html').render(), 404
+        from flask import render_template
+        try:
+            return render_template('errors/404.html'), 404
+        except Exception:
+            return 'صفحه پیدا نشد.', 404
 
     @app.errorhandler(400)
     def _400(e):

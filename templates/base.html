@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}{{ config['APP_NAME'] }}{% endblock %}</title>
+  <title>{% block title %}{{ site.app_name }}{% endblock %}</title>
   <meta name="csrf-token" content="{{ csrf_token() }}">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎟️</text></svg>">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
@@ -13,7 +13,7 @@
 
 <nav class="topnav">
   <div class="nav-inner">
-    <a class="brand" href="{{ url_for('public.home') }}">🎟️ <span>SigninUni</span></a>
+    <a class="brand" href="{{ url_for('public.home') }}" title="{{ site.app_name }}">🎓 <span>{{ site.app_name }}</span></a>
     <div class="nav-links">
       {% if g.user %}
         {% if g.user.role in ('super_admin', 'admin') %}
@@ -23,6 +23,7 @@
           <a href="{{ url_for('admin.reconciliation') }}">تطبیق واریزی</a>
           <a href="{{ url_for('admin.tickets') }}">بلیت‌ها</a>
           <a href="{{ url_for('admin.audit') }}">سوابق</a>
+          <a href="{{ url_for('admin.site_settings') }}">تنظیمات</a>
         {% endif %}
         {% if g.user.role == 'super_admin' %}
           <a href="{{ url_for('admin.users') }}">کاربران</a>
@@ -53,7 +54,9 @@
 </main>
 
 <footer class="footer">
-  <span>سامانه ثبت‌نام، پرداخت و بلیت QR — SigninUni</span>
+  <span>{{ site.footer_text }}</span>
+  <span class="footer-sep">•</span>
+  <a href="{{ url_for('public.about') }}">درباره</a>
 </footer>
 
 {% block scripts %}{% endblock %}

@@ -14,6 +14,16 @@
   {%- endif -%}
 {%- endmacro %}
 
+{% macro doc_match_badge(status) -%}
+  {%- if status == 'match' -%}<span class="badge badge-ok" title="شماره واردشده دقیقاً با یکی از شماره‌های واریزی فایل برابر است">✅ تطبیق قطعی</span>
+  {%- elif status == 'likely' -%}<span class="badge badge-info" title="نام واریزکننده دقیقاً/بسیار مشابه است (+ شماره نزدیک) — احتمالاً همین واریزی است">🟢 تطبیق احتمالی</span>
+  {%- elif status == 'suspicious' -%}<span class="badge badge-warn" title="نام مشابه یا شماره نزدیک؛ تطبیق مطمئن نیست — دستی بررسی کنید">⚠️ مشکوک</span>
+  {%- elif status == 'mismatch' -%}<span class="badge badge-danger" title="هیچ هم‌خوانی با واریزی‌های فایل یافت نشد">✗ عدم تطبیق</span>
+  {%- elif status == 'no_doc' -%}<span class="badge badge-muted" title="کاربر شماره سندی وارد نکرده است">بدون سند</span>
+  {%- else -%}<span class="badge badge-muted">—</span>
+  {%- endif -%}
+{%- endmacro %}
+
 {% macro render_field(f, value='', error=None) %}
   {% set t = f.type %}
   <div class="form-field {{ 'has-error' if error }}">

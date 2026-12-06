@@ -15,17 +15,19 @@ from sqlalchemy.exc import IntegrityError
 
 from .auth import ADMIN_ROLES, admin_required, roles_required
 from .helpers import (ACTION_LABELS, DOC_MATCH_LABELS, PAYMENT_LABELS,
-                      TICKET_LABELS, gen_ticket_token, jdt, log_action,
-                      normalize_doc_number, parse_dt_local, save_upload,
-                      ticket_code_from_id, to_tehran, validate_fields_structure,
-                      validate_submission)
+                      SETTING_DEFAULTS, TICKET_LABELS, gen_ticket_token, jdt,
+                      log_action, normalize_doc_number, parse_dt_local,
+                      save_upload, ticket_code_from_id, to_tehran,
+                      validate_fields_structure, validate_submission)
 from .models import (db, AuditLog, Event, Form, Registration, ReconciliationBatch,
-                     ScanLog, Ticket, User, UserSession, utcnow,
-                     DOC_MATCH_MISMATCH, DOC_MATCH_NODOC, DOC_MATCH_NONE,
-                     DOC_MATCH_OK, PAYMENT_APPROVED, PAYMENT_PENDING,
-                     PAYMENT_REJECTED, RECON_APPLIED, RECON_PREVIEW,
-                     TICKET_CANCELLED, TICKET_ISSUED, TICKET_USED,
-                     ROLE_ADMIN, ROLE_OPERATOR, ROLE_SUPER_ADMIN)
+                     ScanLog, Setting, Ticket, User, UserSession, utcnow,
+                     DOC_MATCH_LIKELY, DOC_MATCH_MISMATCH, DOC_MATCH_NODOC,
+                     DOC_MATCH_NONE, DOC_MATCH_OK, DOC_MATCH_SUSPICIOUS,
+                     PAYMENT_APPROVED, PAYMENT_PENDING, PAYMENT_REJECTED,
+                     RECON_APPLIED, RECON_PREVIEW, TICKET_CANCELLED,
+                     TICKET_ISSUED, TICKET_USED, ROLE_ADMIN, ROLE_OPERATOR,
+                     ROLE_SUPER_ADMIN)
+from . import recon as recon_engine
 
 bp = Blueprint('admin', __name__, url_prefix='/admin')
 
@@ -368,7 +370,8 @@ def registrations_export():
     si = io.StringIO()
     writer = csv.writer(si)
     writer.writerow(['کد پیگیری', 'نام', 'موبایل', 'شماره سند پرداخت', 'تطبیق سند',
-                     'وضعیت پرداخت', 'توضیح بررسی', 'وضعیت بلیت', 'کد بلیت', 'تاریخ ثبت'])
+                     'جزئیات تطبیق', 'وضعیت پرداخت', 'توضیح بررسی', 'وضعیت بلیت',
+                     'کد بلیت', 'تاریخ ثبت'])
     field_keys = []
     field_labels = {}
     for reg in regs:
@@ -382,6 +385,7 @@ def registrations_export():
         writer.writerow([
             reg.code, reg.display_name, reg.participant_mobile, reg.payment_ref,
             DOC_MATCH_LABELS.get(reg.doc_match_status, '—'),
+            (reg.doc_match_detail or '').replace('\n', ' ')[:500],
             PAYMENT_LABELS.get(reg.payment_status, reg.payment_status),
             reg.payment_note,
             TICKET_LABELS.get(t.status, '—') if t else '—',
@@ -631,79 +635,10 @@ def registration_cancel(rid):
 
 # ================================================================== تطبیق واریزی‌ها (Excel)
 # جریان ایمن: آپلود فقط «پیش‌نمایش» می‌سازد و هیچ تغییری روی ثبت‌نام‌ها اعمال
-# نمی‌کند؛ فلگ‌ها فقط با کلیک صریح ادمین روی «ثبت فلگ‌ها» نوشته می‌شوند و
+# نمی‌کند؛ فلگ‌ها فقط با کلیک صریح ادمین روی «ثبت نتایج» نوشته می‌شوند و
 # هیچ پرداختی به‌صورت خودکار تأیید یا رد نمی‌شود.
-MAX_RECON_NUMBERS = 20000   # سقف شماره سند در هر بار آپلود
+# موتور تطبیق چندعاملی (شماره سند/مرجع/پیگیری + شباهت نام واریزکننده) در app/recon.py است.
 RECON_DISPLAY_CAP = 200     # سقف نمایش ردیف هر گروه در صفحه پیش‌نمایش
-
-
-def _read_doc_numbers(file_storage):
-    """استخراج شماره سندها از فایل xlsx یا csv. خروجی: (numbers, پیام خطا)."""
-    filename = (file_storage.filename or '').lower()
-    data = file_storage.read()
-    raw_values = []
-
-    if filename.endswith('.csv'):
-        text = data.decode('utf-8-sig', errors='replace')
-        for row in csv.reader(io.StringIO(text)):
-            raw_values.extend(row)
-    elif filename.endswith('.xlsx'):
-        try:
-            wb = openpyxl.load_workbook(io.BytesIO(data), read_only=True, data_only=True)
-        except Exception:
-            return None, 'فایل اکسل قابل خواندن نیست (فایل xlsx معتبر بارگذاری کنید).'
-        try:
-            ws = wb.active
-            for row in ws.iter_rows(values_only=True):
-                raw_values.extend(row)
-        finally:
-            wb.close()
-    else:
-        return None, 'فقط فایل Excel با فرمت xlsx یا فایل csv پذیرفته می‌شود.'
-
-    numbers, seen = [], set()
-    for value in raw_values:
-        tok = normalize_doc_number(value)
-        if tok and tok not in seen:
-            seen.add(tok)
-            numbers.append(tok)
-    if len(numbers) > MAX_RECON_NUMBERS:
-        return None, f'تعداد شماره‌های فایل بیش از حد مجاز است (حداکثر {MAX_RECON_NUMBERS}).'
-    return numbers, None
-
-
-def _recon_compute(batch):
-    """مقایسه شماره‌های ذخیره‌شدهٔ دسته با ثبت‌نام‌ها — فقط محاسبه و نمایش، بدون هیچ تغییر."""
-    numbers_list = json.loads(batch.numbers_json or '[]')
-    numbers = set(numbers_list)
-
-    q = (Registration.query
-         .filter(Registration.is_cancelled.is_(False),
-                 Registration.payment_ref.isnot(None)))
-    if batch.event_id:
-        q = q.filter(Registration.event_id == batch.event_id)
-    regs = q.order_by(Registration.created_at.desc()).all()
-
-    match, mismatch, no_doc, reviewed_hit = [], [], [], []
-    matched_refs = set()
-    for reg in regs:
-        tok = normalize_doc_number(reg.payment_ref or '')
-        if reg.payment_status == PAYMENT_PENDING:
-            if not tok:
-                no_doc.append(reg)
-            elif tok in numbers:
-                match.append(reg)
-                matched_refs.add(tok)
-            else:
-                mismatch.append(reg)
-        elif tok and tok in numbers:
-            # سند واریز به یک ثبت‌نامِ قبلاً بررسی‌شده (تأیید/رد) می‌رسد — صرفاً اطلاع‌رسانی
-            reviewed_hit.append(reg)
-            matched_refs.add(tok)
-
-    unused = [n for n in numbers_list if n not in matched_refs]
-    return {'match': match, 'mismatch': mismatch, 'no_doc': no_doc,
-            'reviewed': reviewed_hit, 'unused': unused}
 
 
 @bp.route('/reconciliation')
@@ -722,25 +657,27 @@ def reconciliation_upload():
         flash('فایلی انتخاب نشده است.', 'error')
         return redirect(url_for('admin.reconciliation'))
 
-    numbers, err = _read_doc_numbers(fs)
+    payload, err = recon_engine.parse_bank_file(fs)
     if err:
         flash(err, 'error')
         return redirect(url_for('admin.reconciliation'))
-    if not numbers:
-        flash('هیچ شماره سند معتبری در فایل پیدا نشد (هر سند باید حداقل ۳ کاراکتر باشد و شامل رقم باشد).', 'error')
-        return redirect(url_for('admin.reconciliation'))
 
     event_id = request.form.get('event_id', type=int) or 0
+    summary = payload['summary']
     batch = ReconciliationBatch(
         filename=(fs.filename or '')[:200], event_id=event_id,
-        numbers_json=json.dumps(numbers, ensure_ascii=False),
-        numbers_count=len(numbers), status=RECON_PREVIEW, created_by_id=g.user.id,
+        numbers_json=json.dumps(payload['numbers'], ensure_ascii=False),
+        numbers_count=len(payload['numbers']),
+        transactions_json=json.dumps({'transactions': payload['transactions'],
+                                      'summary': summary}, ensure_ascii=False),
+        status=RECON_PREVIEW, created_by_id=g.user.id,
     )
     db.session.add(batch)
     db.session.flush()
     log_action('doc_match_upload', entity_type='reconciliation', entity_id=batch.id,
-               details={'filename': (fs.filename or '')[:120], 'numbers': len(numbers),
-                        'event_id': event_id})
+               details={'filename': (fs.filename or '')[:120],
+                        'numbers': len(payload['numbers']),
+                        'deposits': summary.get('deposits', 0), 'event_id': event_id})
     db.session.commit()
     # تا اینجا فقط پیش‌نمایش ساخته شده؛ هیچ فلگ یا تغییری روی ثبت‌نام‌ها نوشته نشده است.
     return redirect(url_for('admin.reconciliation_batch', bid=batch.id))
@@ -750,35 +687,58 @@ def reconciliation_upload():
 @admin_required
 def reconciliation_batch(bid):
     batch = ReconciliationBatch.query.get_or_404(bid)
-    groups = _recon_compute(batch)
+    q = (Registration.query
+         .filter(Registration.is_cancelled.is_(False),
+                 Registration.payment_ref.isnot(None)))
+    if batch.event_id:
+        q = q.filter(Registration.event_id == batch.event_id)
+    regs = q.order_by(Registration.created_at.desc()).all()
+
+    result = recon_engine.compute_groups(batch, regs)
     events_all = Event.query.order_by(Event.created_at.desc()).all()
     return render_template('admin/reconciliation_batch.html', batch=batch,
-                           groups=groups, cap=RECON_DISPLAY_CAP, events=events_all)
+                           groups=result['groups'], meta=result['meta'],
+                           unused=result['unused'], recon_summary=result['summary'],
+                           cap=RECON_DISPLAY_CAP, events=events_all)
 
 
 @bp.route('/reconciliation/batches/<int:bid>/apply', methods=['POST'])
 @admin_required
 def reconciliation_apply(bid):
-    """نوشتن فلگ‌های تطبیق — فقط پس از تأیید صریح ادمین در صفحه پیش‌نمایش."""
+    """نوشتن برچسب‌های تطبیق — فقط پس از تأیید صریح ادمین در صفحه پیش‌نمایش.
+
+    فقط فلگ و شواهد (doc_match_status/doc_match_detail) نوشته می‌شود؛ وضعیت
+    پرداخت هیچ ثبت‌نامی تغییر نمی‌کند.
+    """
     batch = ReconciliationBatch.query.get_or_404(bid)
-    groups = _recon_compute(batch)
-    flagged = 0
-    for group_key, status in (('match', DOC_MATCH_OK),
-                              ('mismatch', DOC_MATCH_MISMATCH),
-                              ('no_doc', DOC_MATCH_NODOC)):
-        for reg in groups[group_key]:
-            reg.doc_match_status = status
-            reg.doc_match_batch_id = batch.id
-            reg.doc_match_at = utcnow()
-            flagged += 1
+    q = (Registration.query
+         .filter(Registration.is_cancelled.is_(False),
+                 Registration.payment_ref.isnot(None)))
+    if batch.event_id:
+        q = q.filter(Registration.event_id == batch.event_id)
+    regs = q.order_by(Registration.created_at.desc()).all()
+
+    result = recon_engine.compute_groups(batch, regs)
+    flagged = Counter()
+    for reg in regs:
+        m = result['meta'].get(reg.id)
+        if not m or m['status'] in (PAYMENT_APPROVED, PAYMENT_REJECTED):
+            continue   # ثبت‌نام‌های قبلاً بررسی‌شده فلگ نمی‌گیرند
+        reg.doc_match_status = m['status']
+        reg.doc_match_batch_id = batch.id
+        reg.doc_match_at = utcnow()
+        reg.doc_match_detail = (m.get('detail') or '')[:500]
+        flagged[m['status']] += 1
+
     batch.status = RECON_APPLIED
     batch.applied_at = utcnow()
     log_action('doc_match_apply', entity_type='reconciliation', entity_id=batch.id,
-               details={'flagged': flagged, 'match': len(groups['match']),
-                        'mismatch': len(groups['mismatch']), 'no_doc': len(groups['no_doc'])})
+               details={'flagged': sum(flagged.values()),
+                        **{k: v for k, v in flagged.items()}})
     db.session.commit()
-    flash(f'فلگ تطبیق برای {flagged} ثبت‌نام در انتظار بررسی ثبت شد. '
-          'هیچ پرداختی به‌صورت خودکار تأیید یا رد نشده است.', 'success')
+    parts = [f'{DOC_MATCH_LABELS.get(k, k)}: {v}' for k, v in flagged.items() if v]
+    flash('برچسب‌های تطبیق ثبت شد — ' + ('؛ '.join(parts) if parts else 'موردی برای ثبت نبود')
+          + '. هیچ پرداختی به‌صورت خودکار تأیید یا رد نشده است.', 'success')
     return redirect(url_for('admin.reconciliation_batch', bid=batch.id))
 
 
@@ -1013,3 +973,41 @@ def audit():
     args = {k: v for k, v in request.args.items() if k != 'page'}
     return render_template('admin/audit.html', pagination=pagination,
                            actions=actions, args=args)
+
+
+# ================================================================== تنظیمات سایت
+@bp.route('/settings', methods=['GET'])
+@admin_required
+def site_settings():
+    from .helpers import get_settings
+    return render_template('admin/settings.html', s=get_settings())
+
+
+@bp.route('/settings', methods=['POST'])
+@admin_required
+def site_settings_save():
+    """ذخیره تنظیمات نمایشی — نام برنامه، متن درباره ما، سازنده و پانوشت."""
+    fields = {
+        'app_name': (request.form.get('app_name') or '').strip()[:120],
+        'tagline': (request.form.get('tagline') or '').strip()[:200],
+        'about_text': (request.form.get('about_text') or '').strip()[:2000],
+        'creator_name': (request.form.get('creator_name') or '').strip()[:80],
+        'footer_text': (request.form.get('footer_text') or '').strip()[:120],
+    }
+    if not fields['app_name']:
+        flash('نام برنامه نمی‌تواند خالی باشد.', 'error')
+        return redirect(url_for('admin.site_settings'))
+    changed = {}
+    for key, value in fields.items():
+        row = db.session.get(Setting, key)
+        if row is None:
+            row = Setting(key=key, value=value)
+            db.session.add(row)
+        else:
+            row.value = value
+            row.updated_at = utcnow()
+        changed[key] = value
+    log_action('settings_update', entity_type='setting', details={k: v[:80] for k, v in changed.items()})
+    db.session.commit()
+    flash('تنظیمات ذخیره شد و بلافاصله در همهٔ صفحات اعمال می‌شود.', 'success')
+    return redirect(url_for('admin.site_settings'))

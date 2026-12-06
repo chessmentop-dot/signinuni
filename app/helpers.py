@@ -42,7 +42,18 @@ PAYMENT_LABELS = {
 }
 
 DOC_MATCH_LABELS = {
-    'match': 'تطبیق یافته',
+    'match': 'تطبیق قطعی',
+    'likely': 'تطبیق احتمالی',
+    'suspicious': 'مشکوک',
+    'mismatch': 'عدم تطبیق',
+    'no_doc': 'بدون سند',
+}
+
+# برچسب‌های نمایش ستون «تطبیق سند» در خروجی CSV (سازگار با برچسب‌های قدیمی)
+DOC_MATCH_SHORT = {
+    'match': 'تطبیق قطعی',
+    'likely': 'تطبیق احتمالی',
+    'suspicious': 'مشکوک',
     'mismatch': 'عدم تطبیق',
     'no_doc': 'بدون سند',
 }
@@ -79,7 +90,37 @@ ACTION_LABELS = {
     'doc_match_upload': 'بارگذاری فایل تطبیق سند',
     'doc_match_apply': 'ثبت فلگ‌های تطبیق سند',
     'doc_match_discard': 'حذف دستهٔ تطبیق سند',
+    'settings_update': 'ویرایش تنظیمات سایت',
 }
+
+# ------------------------------------------------------------------ تنظیمات سایت
+# مقادیر پیش‌فرض — از پنل مدیریت (admin/settings) قابل تغییر است و در جدول settings ذخیره می‌شود.
+SETTING_DEFAULTS = {
+    'app_name': 'سامانه ثبت‌نام دانشگاه جهرم',
+    'tagline': 'ثبت‌نام رویدادها، تأیید پرداخت و صدور بلیت QR',
+    'about_text': ('سامانه ثبت‌نام و صدور بلیت الکترونیک دانشگاه جهرم؛ شرکت‌کنندگان به‌صورت '
+                   'آنلاین ثبت‌نام می‌کنند، پرداخت آن‌ها توسط مسئولان بررسی و تأیید می‌شود و '
+                   'بلیت QR یک‌بارمصرف صادر می‌گردد.'),
+    'creator_name': 'رضا باهنر',
+    'footer_text': 'دانشگاه جهرم — سامانه ثبت‌نام و بلیت الکترونیک',
+}
+
+
+def get_settings():
+    """خواندن تنظیمات نمایشی سایت — مقادیر پیش‌فرض + ردیف‌های جدول settings.
+
+    در صورت هر خطا (مثلاً جدول هنوز ساخته نشده) مقادیر پیش‌فرض برگردانده می‌شود
+    تا هیچ صفحه‌ای به‌خاطر تنظیمات خراب نشود.
+    """
+    result = dict(SETTING_DEFAULTS)
+    try:
+        from .models import Setting
+        for row in Setting.query.all():
+            if row.key in result and (row.value or '').strip():
+                result[row.key] = row.value
+    except Exception:
+        pass
+    return result
 
 PHONE_RE = re.compile(r'^09\d{9}$')
 EMAIL_RE = re.compile(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
