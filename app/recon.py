@@ -24,6 +24,7 @@ import openpyxl
 from .helpers import normalize_doc_number
 
 MAX_TXS = 5000            # سقف تراکنش واریزی در هر بار آپلود
+MAX_SHEET_ROWS = 20000    # سقف ردیف فایل ورودی — محافظت ضد zip-bomb
 NEAR_DIST_LONG = 2        # حداکثر اختلاف نویسه برای شماره‌های ≥ ۹ رقم
 NEAR_DIST_SHORT = 1       # حداکثر اختلاف نویسه برای شماره‌های کوتاه‌تر (کاهش اشتباه)
 NEAR_MIN_LEN = 6          # شماره کوتاه‌تر از این، «نزدیک» حساب نمی‌شود
@@ -205,21 +206,30 @@ def parse_bank_file(file_storage):
     data = file_storage.read()
 
     rows = []
+    too_big = False
     if filename.endswith('.csv'):
         text = data.decode('utf-8-sig', errors='replace')
         rows = [list(r) for r in csv.reader(io.StringIO(text))]
+        if len(rows) > MAX_SHEET_ROWS:
+            too_big = True
     elif filename.endswith('.xlsx'):
         try:
             wb = openpyxl.load_workbook(io.BytesIO(data), read_only=True, data_only=True)
         except Exception:
             return None, 'فایل اکسل قابل خواندن نیست (فایل xlsx معتبر بارگذاری کنید).'
         try:
+            # سقف ردیف — محافظت در برابر فایل‌های zip-bomb که حافظه را می‌بلعند
             for row in wb.active.iter_rows(values_only=True):
+                if len(rows) >= MAX_SHEET_ROWS:
+                    too_big = True
+                    break
                 rows.append(list(row))
         finally:
             wb.close()
     else:
         return None, 'فقط فایل Excel با فرمت xlsx یا فایل csv پذیرفته می‌شود.'
+    if too_big:
+        return None, f'فایل بانکی بیش از حد بزرگ است (حداکثر {MAX_SHEET_ROWS} ردیف).'
 
     hdr_idx, colmap = _find_header(rows)
     transactions = []

@@ -1,4 +1,5 @@
 """API اسکن QR — اتمیک، امن و مناسب چند دستگاه هم‌زمان."""
+import os
 import re
 
 from flask import Blueprint, g, jsonify, request
@@ -80,10 +81,13 @@ def _scan_data(ticket):
     }
 
 
+SCAN_RATE_LIMIT = int(os.environ.get('SCAN_RATE_LIMIT', '240'))   # در هر دقیقه به‌ازای هر مسئول
+
+
 @bp.route('/api/scan', methods=['POST'])
 @scan_required
 def api_scan():
-    if not rate_limiter.allow(f"scan:{g.user.id}", limit=240, window_s=60):
+    if not rate_limiter.allow(f"scan:{g.user.id}", limit=SCAN_RATE_LIMIT, window_s=60):
         return _respond('rate', status=429)
 
     data = request.get_json(silent=True) or {}

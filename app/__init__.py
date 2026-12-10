@@ -186,6 +186,16 @@ def create_app():
     app.register_blueprint(api_bp)
     app.register_blueprint(admin_bp)
 
+    # ----------------------------------------------------------- هدرهای امنیتی
+    @app.after_request
+    def security_headers(resp):
+        resp.headers.setdefault('X-Content-Type-Options', 'nosniff')
+        resp.headers.setdefault('X-Frame-Options', 'DENY')
+        resp.headers.setdefault('Referrer-Policy', 'strict-origin-when-cross-origin')
+        # دوربین فقط برای خود سایت لازم است (اسکن QR مسئول ورودی)
+        resp.headers.setdefault('Permissions-Policy', 'geolocation=(), microphone=(), camera=(self)')
+        return resp
+
     # ----------------------------------------------------------- صفحات خطا
     # نکته: حتماً با render_template رندر شود تا context processorها (مثل site) اعمال شوند؛
     # jinja_env.get_template مستقیم، متغیرهای عمومی قالب را ندارد.

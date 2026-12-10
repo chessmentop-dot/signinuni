@@ -28,6 +28,9 @@ jobs:
       - name: Run smoke tests
         run: python tests/ci_smoke.py
 
+      - name: Run dynamic security tests
+        run: python tests/security_dynamic.py
+
   docker:
     name: Build & push image (GHCR)
     runs-on: ubuntu-latest

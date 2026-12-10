@@ -366,6 +366,12 @@ def registrations():
 @bp.route('/registrations/export.csv')
 @admin_required
 def registrations_export():
+    def csv_safe(value):
+        """ضد CSV Injection (OWASP): مقادیر کنترل‌شده توسط کاربر که با = + - @
+        شروع می‌شوند پیشوند '' می‌گیرند تا در اکسل به‌صورت فرمول اجرا نشوند."""
+        s = '' if value is None else str(value)
+        return "'" + s if s[:1] in ('=', '+', '-', '@') else s
+
     regs = _registration_sort(_registrations_query()).limit(10000).all()
     si = io.StringIO()
     writer = csv.writer(si)
@@ -383,16 +389,17 @@ def registrations_export():
     for reg in regs:
         t = reg.ticket
         writer.writerow([
-            reg.code, reg.display_name, reg.participant_mobile, reg.payment_ref,
+            reg.code, csv_safe(reg.display_name), csv_safe(reg.participant_mobile),
+            csv_safe(reg.payment_ref),
             DOC_MATCH_LABELS.get(reg.doc_match_status, '—'),
-            (reg.doc_match_detail or '').replace('\n', ' ')[:500],
+            csv_safe((reg.doc_match_detail or '').replace('\n', ' ')[:500]),
             PAYMENT_LABELS.get(reg.payment_status, reg.payment_status),
-            reg.payment_note,
+            csv_safe(reg.payment_note),
             TICKET_LABELS.get(t.status, '—') if t else '—',
             t.code if t else '—',
             jdt(reg.created_at),
-        ] + [str(reg.answers.get(k, '') if not isinstance(reg.answers.get(k), list)
-                 else '، '.join(reg.answers.get(k))) for k in field_keys])
+        ] + [csv_safe(str(reg.answers.get(k, '')) if not isinstance(reg.answers.get(k), list)
+                      else '، '.join(reg.answers.get(k))) for k in field_keys])
     log_action('export', entity_type='event',
                entity_id=request.args.get('event_id', type=int),
                details={'count': len(regs)})

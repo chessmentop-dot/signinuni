@@ -7,7 +7,7 @@ from flask import (Blueprint, current_app, g, redirect, render_template,
                    request, session, url_for, jsonify)
 
 from .models import db, User, UserSession, utcnow, ROLE_ADMIN, ROLE_OPERATOR, ROLE_SUPER_ADMIN
-from .helpers import log_action, rate_limiter, token_hash
+from .helpers import client_real_ip, log_action, rate_limiter, token_hash
 
 bp = Blueprint('auth', __name__)
 
@@ -42,8 +42,8 @@ def scan_required(view):
 
 
 def _client_ip():
-    return (request.headers.get('X-Forwarded-For', '').split(',')[0].strip()
-            or request.remote_addr or '')
+    # فقط XFF پروکسی معتبر (نشانی خصوصی) پذیرفته می‌شود — ضد spoofing
+    return client_real_ip()
 
 
 @bp.route('/login', methods=['GET', 'POST'])

@@ -1,5 +1,6 @@
 """توابع کمکی: اعتبارسنجی فیلدهای پویا، تاریخ شمسی، Audit، محدودسازی نرخ درخواست، آپلود."""
 import hashlib
+import ipaddress
 import json
 import os
 import re
@@ -219,6 +220,24 @@ class RateLimiter:
 
 
 rate_limiter = RateLimiter()
+
+
+def client_real_ip():
+    """IP واقعی کاربر — فقط وقتی درخواست از پروکسی معتبر (نشانی خصوصی/لوکال) می‌آید
+    X-Forwarded-For پذیرفته می‌شود؛ در غیر این صورت spoofing هدر برای دورزدن
+    محدودسازی نرخ و آلودگی لاگ‌ها مسدود است.
+    """
+    remote = request.remote_addr or ''
+    try:
+        if remote and ipaddress.ip_address(remote).is_private:
+            xff = request.headers.get('X-Forwarded-For', '')
+            first = xff.split(',')[0].strip() if xff else ''
+            if first:
+                ipaddress.ip_address(first)   # اعتبارسنجی فرمت؛ نامعتبر → استثنا
+                return first
+    except ValueError:
+        pass
+    return remote
 
 
 # ------------------------------------------------------------------ Audit

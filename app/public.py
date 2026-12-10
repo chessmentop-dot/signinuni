@@ -7,8 +7,9 @@ from flask import (Blueprint, abort, current_app, flash, g, jsonify,
                    url_for)
 
 from .auth import SCAN_ROLES, scan_required
-from .helpers import (rate_limiter, save_upload, validate_submission,
-                      gen_access_token, gen_registration_code, log_action)
+from .helpers import (client_real_ip, rate_limiter, save_upload,
+                      validate_submission, gen_access_token,
+                      gen_registration_code, log_action)
 from .models import (db, Event, Form, Registration, Ticket, UserSession, utcnow,
                      PAYMENT_APPROVED, PAYMENT_PENDING)
 
@@ -58,8 +59,7 @@ def register(eid):
         return redirect(url_for('public.event_page', eid=event.id))
 
     if request.method == 'POST':
-        ip = (request.headers.get('X-Forwarded-For', '').split(',')[0].strip()
-              or request.remote_addr or '')
+        ip = client_real_ip()
         if not rate_limiter.allow(f'reg:{ip}', limit=20, window_s=3600):
             flash('تعداد درخواست‌های ثبت‌نام از این نشانی بیش از حد مجاز است.', 'error')
             return render_template('form_fill.html', event=event, form=form,
