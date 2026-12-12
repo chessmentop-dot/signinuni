@@ -1,0 +1,90 @@
+{% extends 'base.html' %}
+{% block title %}پشتیبان‌گیری و بازیابی — {{ site.app_name }}{% endblock %}
+{% block content %}
+<h1 class="page-title">پشتیبان‌گیری و بازیابی کامل</h1>
+
+<p class="muted-note">
+  فایل پشتیبان شامل کل دیتابیس (کاربران، مراسم‌ها، فرم‌ها، ثبت‌نام‌ها، بارکدها، ورودها،
+  سوابق و تنظیمات)، همهٔ فایل‌های آپلودی و کلید امضای کوکی است. با بازیابی این فایل،
+  سامانه دقیقاً به همان وضعیت برمی‌گردد؛ حتی اگر دامنهٔ سایت عوض شده باشد (بارکدها به
+  توکن وابسته‌اند و QR هر بار با دامنهٔ فعلی ساخته می‌شود).
+</p>
+
+<div class="detail-card">
+  <h2 class="section-title">وضعیت فعلی داده‌ها</h2>
+  <table class="kv-table">
+    <tr><th>جزء</th><th>مقدار</th></tr>
+    <tr><td>حجم دیتابیس</td><td>{{ (db_size / 1024) | round(1) }} کیلوبایت</td></tr>
+    <tr><td>فایل‌های آپلودی</td><td>{{ uploads_count }} فایل ({{ (uploads_bytes / 1024) | round(1) }} کیلوبایت)</td></tr>
+    {% for t, n in counts.items() %}
+      <tr><td>جدول {{ t }}</td><td>{{ n }} رکورد</td></tr>
+    {% endfor %}
+  </table>
+</div>
+
+<div class="detail-card">
+  <h2 class="section-title">۱) دریافت فایل پشتیبان کامل</h2>
+  <p class="muted-note">فایل zip را در جای امن (خارج از سرور) نگه دارید؛ محرمانگی آن حیاتی است.</p>
+  <div class="btn-row">
+    <a class="btn btn-primary" href="{{ url_for('backup.backup_download') }}">⬇️ دانلود پشتیبان کامل (zip)</a>
+  </div>
+</div>
+
+<div class="detail-card">
+  <h2 class="section-title">۲) بازیابی از فایل پشتیبان</h2>
+  <p class="muted-note">
+    ⚠️ بازیابی، همهٔ داده‌های فعلی را با محتوای فایل پشتیبان <strong>جایگزین</strong> می‌کند.
+    پیش از اعمال، از وضعیت فعلی یک «پشتیبان ایمنی» خودکار در پوشهٔ
+    <code>data/pre_restore/</code> گرفته می‌شود. این کار فقط از همین صفحه و فقط با عبارت
+    تأیید انجام می‌شود.
+  </p>
+  {% if max_upload_mb < 200 %}
+    <p class="alert alert-warn">توجه: سقف فعلی حجم آپلود {{ max_upload_mb }} مگابایت است؛ اگر فایل
+    پشتیبان بزرگ‌تر است، متغیر محیطی MAX_CONTENT_LENGTH را در پنل میزبان افزایش دهید.</p>
+  {% endif %}
+  <form method="post" action="{{ url_for('backup.backup_restore') }}" enctype="multipart/form-data">
+    {% from '_macros.html' import csrf_input %}{{ csrf_input() }}
+    <div class="form-field">
+      <label>فایل پشتیبان (zip)</label>
+      <input type="file" name="file" accept=".zip" required>
+    </div>
+    <div class="form-field">
+      <label>برای تأیید، عبارت «{{ confirm_text }}» را وارد کنید</label>
+      <input type="text" name="confirm_text" autocomplete="off" required>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-danger" type="submit">♻️ بازیابی کامل</button>
+    </div>
+  </form>
+</div>
+
+<div class="detail-card">
+  <h2 class="section-title">۳) خروجی آفلاین برای اعتبارسنجی بارکد در درگاه</h2>
+  <p class="muted-note">
+    خروجی، فهرست بارکدها را فقط به‌صورت <strong>هش SHA-256 توکن</strong> می‌سازد؛ توکن خام
+    هرگز خارج نمی‌شود، پس حتی لو رفتن این فایل هم امکان ساخت بارکد جعلی نمی‌دهد. فایل را
+    در «اعتبارسنج آفلاین» بارگذاری کنید تا بدون اینترنت، بلیت‌ها را کنترل کنید.
+  </p>
+  <form method="post" action="{{ url_for('backup.offline_export') }}">
+    {% from '_macros.html' import csrf_input %}{{ csrf_input() }}
+    <div class="form-field">
+      <label>مراسم</label>
+      <select name="event_id" required>
+        {% for ev in events %}
+          <option value="{{ ev.id }}">{{ ev.title }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="form-field">
+      <label class="inline-label">
+        <input type="checkbox" name="include_names" checked>
+        نمایش نام شرکت‌کننده در برنامهٔ آفلاین (برای تطبیق حضوری؛ برای هر مراسم جداگانه صادر کنید)
+      </label>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-primary" type="submit">⬇️ دانلود خروجی آفلاین (json)</button>
+    </div>
+  </form>
+  <p class="muted-note">برنامهٔ آفلاین: فایل <code>offline/barcode-validator.html</code> در مخزن — کافی است روی هر رایانه/گوشی باز شود (بدون اینترنت).</p>
+</div>
+{% endblock %}

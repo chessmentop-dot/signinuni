@@ -436,11 +436,22 @@ def validate_submission(form, form_data, files):
 
 # ------------------------------------------------------------------ آپلود
 def save_upload(file_storage):
-    """ذخیره امن فایل آپلودی با نام تصادفی و بررسی پسوند مجاز."""
+    """ذخیره امن فایل آپلودی با نام تصادفی، پسوند مجاز و سقف حجم هر فایل."""
     filename = file_storage.filename or ''
     ext = filename.rsplit('.', 1)[-1].lower() if '.' in filename else ''
     if ext not in ALLOWED_UPLOAD_EXTS:
         return None
+    # سقف حجم هر فایل شرکت‌کننده — مستقل از MAX_CONTENT_LENGTH کل درخواست
+    # (بازیابی پشتیبان نیاز به سقف بزرگ‌تر برای کل درخواست دارد، نه فایل فردی)
+    try:
+        max_bytes = int(os.environ.get('UPLOAD_FILE_MAX_BYTES', str(5 * 1024 * 1024)))
+    except (TypeError, ValueError):
+        max_bytes = 5 * 1024 * 1024
+    file_storage.stream.seek(0, os.SEEK_END)
+    if file_storage.stream.tell() > max_bytes:
+        file_storage.stream.seek(0)
+        return None
+    file_storage.stream.seek(0)
     name = uuid.uuid4().hex + '.' + ext
     upload_dir = current_app.config['UPLOAD_DIR']
     os.makedirs(upload_dir, exist_ok=True)

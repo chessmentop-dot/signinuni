@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src blob:; media-src blob:; connect-src 'none'; frame-ancestors 'none'">
+<title>اعتبارسنج آفلاین بارکد — SigninUni</title>
+<style>
+:root{
+  --bg:#f2f6f5; --card:#ffffff; --ink:#152420; --muted:#5d6f6a;
+  --accent:#2e7d6f; --accent-soft:#e3f0ed; --danger:#b3474a; --danger-soft:#fbebeb;
+  --warn:#b07d2e; --warn-soft:#fdf4e6; --ok:#2e7d4f; --ok-soft:#e7f4ec;
+  --line:#d5e0dc; --radius:14px;
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:Tahoma,"Segoe UI",sans-serif;background:var(--bg);color:var(--ink);line-height:1.7}
+.container{max-width:880px;margin:0 auto;padding:clamp(12px,3vw,24px)}
+header.app{background:var(--accent);color:#fff;border-radius:var(--radius);padding:clamp(14px,3vw,22px);margin-bottom:16px}
+header.app h1{margin:0 0 4px;font-size:clamp(1.05rem,4vw,1.5rem)}
+header.app p{margin:0;opacity:.85;font-size:clamp(.75rem,2.6vw,.9rem)}
+.chip{display:inline-block;background:rgba(255,255,255,.18);border-radius:999px;padding:2px 12px;font-size:.8rem;margin-top:8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:clamp(12px,3vw,20px);margin-bottom:14px}
+.card h2{margin:0 0 10px;font-size:clamp(.95rem,3vw,1.1rem)}
+.note{color:var(--muted);font-size:.83rem;margin:6px 0}
+.btn{display:inline-block;border:0;border-radius:10px;padding:10px 18px;font-family:inherit;font-size:.9rem;cursor:pointer;background:var(--accent);color:#fff}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.secondary{background:var(--accent-soft);color:var(--accent)}
+.btn.danger{background:var(--danger)}
+.btn-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+input[type=text],input[type=file],select{font-family:inherit;font-size:.95rem;padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;max-width:100%}
+input[type=text]{width:100%}
+.result{border-radius:var(--radius);padding:clamp(14px,3vw,22px);border:2px solid var(--line);background:#fff;transition:.2s}
+.result.ok{background:var(--ok-soft);border-color:var(--ok)}
+.result.warn{background:var(--warn-soft);border-color:var(--warn)}
+.result.bad{background:var(--danger-soft);border-color:var(--danger)}
+.result .status{font-size:clamp(1.05rem,4.5vw,1.4rem);font-weight:bold;margin-bottom:6px}
+.result .desc{color:var(--muted);font-size:.88rem}
+.kv{width:100%;border-collapse:collapse;margin-top:10px;font-size:.88rem}
+.kv th{color:var(--muted);text-align:right;padding:6px 8px;width:38%;font-weight:normal}
+.kv td{padding:6px 8px;border-top:1px dashed var(--line)}
+.stats{display:flex;gap:10px;flex-wrap:wrap}
+.stat{flex:1 1 140px;background:var(--accent-soft);border-radius:12px;padding:10px 14px;text-align:center}
+.stat b{display:block;font-size:1.4rem;color:var(--accent)}
+.stat span{font-size:.78rem;color:var(--muted)}
+table.log{width:100%;border-collapse:collapse;font-size:.82rem}
+table.log th,table.log td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right}
+table.log th{color:var(--muted);font-weight:normal}
+video{width:100%;max-width:460px;border-radius:12px;background:#000;display:block}
+.hidden{display:none}
+.drop{border:2px dashed var(--line);border-radius:12px;padding:18px;text-align:center;color:var(--muted);cursor:pointer}
+.drop.over{border-color:var(--accent);background:var(--accent-soft)}
+.empty{color:var(--muted);font-size:.85rem;padding:8px 0}
+@media (max-width:480px){ .stat b{font-size:1.15rem} .kv th{width:42%} }
+</style>
+</head>
+<body>
+<div class="container">
+  <header class="app">
+    <h1>🎟️ اعتبارسنج آفلاین بارکد</h1>
+    <p>اعتبارسنجی بلیت‌های سامانهٔ ثبت‌نام بدون نیاز به اینترنت — بر پایهٔ هش SHA-256 توکن</p>
+    <span class="chip" id="file-chip">فایل خروجی: بارگذاری نشده</span>
+  </header>
+
+  <section class="card">
+    <h2>۱) بارگذاری فایل خروجی بلیت‌ها (json)</h2>
+    <p class="note">فایل را از پنل مدیریت ← پشتیبان‌گیری ← «خروجی آفلاین» بگیرید. فایل فقط شامل هش توکن‌هاست و توکن خام در آن نیست.</p>
+    <input type="file" id="file-input" accept=".json,application/json">
+    <div id="file-info" class="note"></div>
+    <div id="file-error" class="note" style="color:var(--danger)"></div>
+  </section>
+
+  <section class="card" id="scan-section">
+    <h2>۲) اعتبارسنجی بلیت</h2>
+    <div class="btn-row" style="margin:0 0 10px">
+      <button class="btn" id="cam-btn" type="button">📷 روشن‌کردن دوربین</button>
+    </div>
+    <div id="cam-wrap" class="hidden">
+      <video id="video" autoplay muted playsinline></video>
+      <p class="note">بارکد را داخل کادر نگه دارید؛ به‌محض تشخیص، نتیجه نمایش داده می‌شود. (پشتیبانی: Chrome / Edge / اکثر مرورگرهای اندروید)</p>
+    </div>
+    <div id="cam-unsupported" class="note hidden" style="color:var(--warn)">
+      مرورگر این دستگاه تشخیص خودکار بارکد (BarcodeDetector) ندارد؛ از «اسکن تصویر بارکد» یا «ورود دستی» استفاده کنید.
+    </div>
+    <div class="drop" id="drop" style="margin:10px 0">تصویر بارکد را اینجا رها کنید یا کلیک کنید (PNG / JPG)</div>
+    <input type="file" id="img-input" accept="image/*" class="hidden">
+    <div class="btn-row">
+      <input type="text" id="manual" placeholder="توکن بلیت یا آدرس کامل QR را اینجا بچسبانید…" autocomplete="off">
+      <button class="btn secondary" id="manual-btn" type="button">بررسی</button>
+    </div>
+  </section>
+
+  <section class="card" id="result-wrap">
+    <h2>نتیجهٔ آخرین بررسی</h2>
+    <div class="result" id="result">
+      <div class="status" id="r-status">هنوز بررسی انجام نشده</div>
+      <div class="desc" id="r-desc">بعد از بارگذاری فایل خروجی، بارکد را اسکن یا وارد کنید.</div>
+      <table class="kv hidden" id="r-kv">
+        <tr><th>نام شرکت‌کننده</th><td id="r-name">—</td></tr>
+        <tr><th>کد بلیت</th><td id="r-code">—</td></tr>
+        <tr><th>کد پیگیری ثبت‌نام</th><td id="r-reg">—</td></tr>
+        <tr><th>وضعیت در زمان خروجی</th><td id="r-filestatus">—</td></tr>
+        <tr><th>ثبت ورود در این دستگاه</th><td id="r-devicemark">—</td></tr>
+      </table>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>آمار دستگاه</h2>
+    <div class="stats">
+      <div class="stat"><b id="st-total">۰</b><span>بلیت در فایل خروجی</span></div>
+      <div class="stat"><b id="st-marked">۰</b><span>ورود ثبت‌شده در این دستگاه</span></div>
+      <div class="stat"><b id="st-scans">۰</b><span>کل بررسی‌های این دستگاه</span></div>
+    </div>
+    <div class="btn-row">
+      <button class="btn secondary" id="undo-btn" type="button">↩️ لغو آخرین ورود</button>
+      <button class="btn secondary" id="csv-btn" type="button">⬇️ خروجی CSV گزارش ورود</button>
+      <button class="btn danger" id="reset-btn" type="button">🗑️ پاک‌کردن داده‌های دستگاه</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>گزارش بررسی‌های اخیر</h2>
+    <div id="log-empty" class="empty">هنوز بررسی‌ای ثبت نشده است.</div>
+    <div style="overflow-x:auto">
+      <table class="log hidden" id="log-table">
+        <thead><tr><th>زمان</th><th>نتیجه</th><th>کد بلیت</th><th>نام</th></tr></thead>
+        <tbody id="log-body"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <p class="note" style="text-align:center">
+    این برنامه کاملاً آفلاین است؛ هیچ داده‌ای به اینترنت ارسال نمی‌شود. فایل خروجی و گزارش ورود را محرمانه نگه دارید.
+  </p>
+</div>
+
+<script>
+"use strict";
+/* SHA-256 — پیاده‌سازی استاندارد tiny-sha256 (مالکیت عمومی، geraintluff/sha256)
+   با پوشش UTF-8 روی ورودی؛ کاملاً آفلاین و بدون WebCrypto تا روی file:// هم کار کند. */
+function utf8Bytes(str) {
+  /* تبدیل رشتهٔ یونیکد به آرایهٔ بایت‌های UTF-8 (سازگار با JSON.stringify و پایتون) */
+  var out = [];
+  for (var i = 0; i < str.length; i++) {
+    var c = str.charCodeAt(i);
+    if (c < 0x80) out.push(c);
+    else if (c < 0x800) out.push(0xC0 | (c >> 6), 0x80 | (c & 63));
+    else if (c >= 0xD800 && c <= 0xDBFF && i + 1 < str.length) {
+      var c2 = str.charCodeAt(++i);
+      var cp = 0x10000 + ((c - 0xD800) << 10) + (c2 - 0xDC00);
+      out.push(0xF0 | (cp >> 18), 0x80 | ((cp >> 12) & 63), 0x80 | ((cp >> 6) & 63), 0x80 | (cp & 63));
+    }
+    else out.push(0xE0 | (c >> 12), 0x80 | ((c >> 6) & 63), 0x80 | (c & 63));
+  }
+  return out;
+}
+function sha256Hex(input) {
+  var bytes = utf8Bytes(String(input));
+  var parts = [];
+  for (var i = 0; i < bytes.length; i += 8192)
+    parts.push(String.fromCharCode.apply(null, bytes.slice(i, i + 8192)));
+  var ascii = parts.join('');
+
+	function rightRotate(value, amount) {
+		return (value>>>amount) | (value<<(32 - amount));
+	};
+	
+	var mathPow = Math.pow;
+	var maxWord = mathPow(2, 32);
+	var lengthProperty = 'length';
+	var i, j; // Used as a counter across the whole file
+	var result = '';
+
+	var words = [];
+	var asciiBitLength = ascii[lengthProperty]*8;
+	
+	//* caching results is optional - remove/add slash from front of this line to toggle
+	// Initial hash value: first 32 bits of the fractional parts of the square roots of the first 8 primes
+	// (we actually calculate the first 64, but extra values are just ignored)
+	var hash = [];
+	// Round constants: first 32 bits of the fractional parts of the cube roots of the first 64 primes
+	var k = [];
+	var primeCounter = k[lengthProperty];
+	/*/
+	var hash = [], k = [];
+	var primeCounter = 0;
+	//*/
+
+	var isComposite = {};
+	for (var candidate = 2; primeCounter < 64; candidate++) {
+		if (!isComposite[candidate]) {
+			for (i = 0; i < 313; i += candidate) {
+				isComposite[i] = candidate;
+			}
+			hash[primeCounter] = (mathPow(candidate, .5)*maxWord)|0;
+			k[primeCounter++] = (mathPow(candidate, 1/3)*maxWord)|0;
+		}
+	}
+	
+	ascii += '\x80'; // Append '1' bit (plus zero padding)
+	while (ascii[lengthProperty]%64 - 56) ascii += '\x00'; // More zero padding
+	for (i = 0; i < ascii[lengthProperty]; i++) {
+		j = ascii.charCodeAt(i);
+		if (j>>8) return; // ASCII check: only accept characters in range 0-255
+		words[i>>2] |= j << ((3 - i)%4)*8;
+	}
+	words[words[lengthProperty]] = ((asciiBitLength/maxWord)|0);
+	words[words[lengthProperty]] = (asciiBitLength)
+	
+	// process each chunk
+	for (j = 0; j < words[lengthProperty];) {
+		var w = words.slice(j, j += 16); // The message is expanded into 64 words as part of the iteration
+		var oldHash = hash;
+		// This is now the "working hash", often labelled as variables a...g
+		// (we have to truncate as well, otherwise extra entries at the end accumulate
+		hash = hash.slice(0, 8);
+		
+		for (i = 0; i < 64; i++) {
+			var i2 = i + j;
+			// Expand the message into 64 words
+			// Used below if 
+			var w15 = w[i - 15], w2 = w[i - 2];
+
+			// Iterate
+			var a = hash[0], e = hash[4];
+			var temp1 = hash[7]
+				+ (rightRotate(e, 6) ^ rightRotate(e, 11) ^ rightRotate(e, 25)) // S1
+				+ ((e&hash[5])^((~e)&hash[6])) // ch
+				+ k[i]
+				// Expand the message schedule if needed
+				+ (w[i] = (i < 16) ? w[i] : (
+						w[i - 16]
+						+ (rightRotate(w15, 7) ^ rightRotate(w15, 18) ^ (w15>>>3)) // s0
+						+ w[i - 7]
+						+ (rightRotate(w2, 17) ^ rightRotate(w2, 19) ^ (w2>>>10)) // s1
+					)|0
+				);
+			// This is only used once, so *could* be moved below, but it only saves 4 bytes and makes things unreadble
+			var temp2 = (rightRotate(a, 2) ^ rightRotate(a, 13) ^ rightRotate(a, 22)) // S0
+				+ ((a&hash[1])^(a&hash[2])^(hash[1]&hash[2])); // maj
+			
+			hash = [(temp1 + temp2)|0].concat(hash); // We don't bother trimming off the extra ones, they're harmless as long as we're truncating when we do the slice()
+			hash[4] = (hash[4] + temp1)|0;
+		}
+		
+		for (i = 0; i < 8; i++) {
+			hash[i] = (hash[i] + oldHash[i])|0;
+		}
+	}
+	
+	for (i = 0; i < 8; i++) {
+		for (j = 3; j + 1; j--) {
+			var b = (hash[i]>>(j*8))&255;
+			result += ((b < 16) ? 0 : '') + b.toString(16);
+		}
+	}
+	return result;
+}
+/* checksum فایل خروجی: sha256 روی json فشردهٔ مرتب‌شده (سازگار با python sort_keys, separators(',',':')) */
+function serverChecksum(tickets) {
+  return sha256Hex(canonicalJson(tickets));
+}
+function canonicalJson(tickets) {
+  var parts = [];
+  for (var i = 0; i < tickets.length; i++) {
+    var t = tickets[i], keys = Object.keys(t).sort(), kv = [];
+    for (var k = 0; k < keys.length; k++) kv.push(JSON.stringify(keys[k]) + ":" + JSON.stringify(t[keys[k]]));
+    parts.push("{" + kv.join(",") + "}");
+  }
+  return "[" + parts.join(",") + "]";
+}
+
+/* ── وضعیت دستگاه (localStorage) ── */
+var LS_KEY = "su_validator_v1";
+var state = { data: null, marks: {}, log: [] };
+try { state = JSON.parse(localStorage.getItem(LS_KEY) || "null") || state; } catch (e) { /* خرابی → صفر */ }
+function persist() {
+  try { localStorage.setItem(LS_KEY, JSON.stringify(state)); } catch (e) { /* حالت ناشناس */ }
+}
+var faDigits = ["۰", "۱", "۲", "۳", "۴", "۵", "۶", "۷", "۸", "۹"];
+function fa(n) { return String(n).replace(/\d/g, function (d) { return faDigits[+d]; }); }
+
+function $(id) { return document.getElementById(id); }
+function setText(id, text) { $(id).textContent = text; }
+
+/* ── بارگذاری فایل خروجی ── */
+function loadExportFile(file) {
+  $("file-error").textContent = "";
+  if (!file || file.size > 50 * 1024 * 1024) { $("file-error").textContent = "فایل نامعتبر یا بیش از ۵۰ مگابایت است."; return; }
+  var reader = new FileReader();
+  reader.onload = function () {
+    var payload;
+    try { payload = JSON.parse(reader.result); }
+    catch (e) { $("file-error").textContent = "فایل JSON معتبر نیست."; return; }
+    if (!payload || payload.type !== "signinuni-offline-tickets" || payload.schema !== 1) {
+      $("file-error").textContent = "این فایل خروجی بلیت‌های سامانه نیست (type/schema نادرست)."; return;
+    }
+    if (!Array.isArray(payload.tickets)) { $("file-error").textContent = "ساختار فایل ناقص است."; return; }
+    if (serverChecksum(payload.tickets) !== payload.checksum) {
+      $("file-error").textContent = "checksum فایل همخوان نیست؛ فایل دستکاری‌شده یا خراب است."; return;
+    }
+    var map = {}, n = 0;
+    for (var i = 0; i < payload.tickets.length; i++) {
+      var t = payload.tickets[i];
+      if (t && typeof t.h === "string" && t.h.length === 64) { map[t.h.toLowerCase()] = t; n++; }
+    }
+    if (n !== payload.tickets.length) { $("file-error").textContent = "بعضی ردیف‌ها ناقص‌اند؛ فایل خراب است."; return; }
+    if (state.data && state.data.checksum !== payload.checksum && state.log.length > 0) {
+      if (!confirm("فایل جدید متفاوت از فایل قبلی است؛ گزارش ورودهای این دستگاه پاک شود؟ (OK = پاک‌کردن)")) return;
+    }
+    state.data = {
+      checksum: payload.checksum,
+      exportedAt: payload.exported_at,
+      eventTitle: (payload.event && payload.event.title) || "",
+      includeNames: !!payload.include_names,
+      map: map
+    };
+    state.marks = {}; state.log = [];
+    persist(); refreshHeader(); refreshStats(); renderLog([]);
+    showResult({ kind: "info", title: "فایل آماده است", desc: "حالا بارکد را اسکن کنید یا توکن را دستی وارد کنید." });
+  };
+  reader.readAsText(file);
+}
+
+function refreshHeader() {
+  if (!state.data) return;
+  $("file-chip").textContent = "فایل: " + state.data.eventTitle + " — " + fa(Object.keys(state.data.map).length) + " بلیت — خروجی " + toJalali(state.data.exportedAt);
+  $("file-info").textContent = "مراسم: " + state.data.eventTitle + " | زمان خروجی: " + toJalali(state.data.exportedAt) + (state.data.includeNames ? " | نام‌ها: شامل" : " | نام‌ها: بدون نام");
+}
+
+function toJalali(iso) {
+  if (!iso) return "—";
+  function g2j(gy, gm, gd) {
+    var g_d_m = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334];
+    var jy = (gy <= 1600) ? 0 : 979, gy2 = (gy <= 1600) ? gy - 621 : gy - 1600;
+    var gy3 = (gm > 2) ? (gy2 + 1) : gy2;
+    var days = (365 * gy2) + (Math.floor((gy3 + 3) / 4)) - (Math.floor((gy3 + 99) / 100))
+      + (Math.floor((gy3 + 399) / 400)) - 80 + gd + g_d_m[gm - 1];
+    jy += 33 * Math.floor(days / 12053); days %= 12053;
+    jy += 4 * Math.floor(days / 1461); days %= 1461;
+    if (days > 365) { jy += Math.floor((days - 1) / 365); days = (days - 1) % 365; }
+    var jm = (days < 186) ? 1 + Math.floor(days / 31) : 7 + Math.floor((days - 186) / 30);
+    var jd = 1 + ((days < 186) ? (days % 31) : ((days - 186) % 30));
+    return [jy, jm, jd];
+  }
+  var m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(iso);
+  if (!m) return iso;
+  var j = g2j(+m[1], +m[2], +m[3]);
+  return fa(j[0]) + "/" + fa(String(j[1]).padStart(2, "0")) + "/" + fa(String(j[2]).padStart(2, "0"))
+    + " — " + fa(m[4] + ":" + m[5]);
+}
+
+/* ── بررسی توکن ── */
+function extractToken(raw) {
+  var s = String(raw || "").trim();
+  if (s.indexOf("/s/") >= 0) s = s.slice(s.lastIndexOf("/s/") + 3);
+  s = s.trim().replace(/[?&#].*$/, "");
+  if (!/^[A-Za-z0-9_-]{16,80}$/.test(s)) return null;
+  return s;
+}
+
+function handleToken(raw) {
+  var token = extractToken(raw);
+  if (!token) { showResult({ kind: "bad", title: "ورودی نامعتبر", desc: "این متن شبیه توکن بلیت نیست. بارکد اصلی را اسکن کنید." }); return; }
+  var h = sha256Hex(token).toLowerCase();
+  var now = new Date();
+  var timeStr = toJalali(now.toISOString());
+  var rec = { time: now.toISOString(), hash: h };
+  if (!state.data) { showResult({ kind: "bad", title: "فایل خروجی بارگذاری نشده", desc: "ابتدا فایل json بلیت‌ها را بارگذاری کنید." }); return; }
+  var t = state.data.map[h];
+  if (!t) {
+    rec.result = "invalid"; state.log.unshift(rec); persist(); refreshStats(); renderLog(rec);
+    showResult({ kind: "bad", title: "❌ بلیت نامعتبر است", desc: "این توکن در فهرست بلیت‌های صادرشدهٔ مراسم نیست. (بارکد جعلی؟)" });
+    return;
+  }
+  rec.code = t.c; rec.name = t.n || ""; rec.fileStatus = t.s;
+  var markTime = state.marks[h];
+  if (t.s === "cancelled") {
+    rec.result = "cancelled"; state.log.unshift(rec); persist(); refreshStats(); renderLog(rec);
+    showResult({ kind: "bad", title: "🚫 بلیت لغو شده است", desc: "در زمان خروجی فایل، این بلیت لغو شده. ورود مجاز نیست.", ticket: t, hash: h });
+    return;
+  }
+  if (t.s === "used" && !markTime) {
+    rec.result = "used-in-file"; state.log.unshift(rec); persist(); refreshStats(); renderLog(rec);
+    showResult({ kind: "warn", title: "⚠️ در زمان خروجی، قبلاً استفاده‌شده", desc: "این بلیت پیش از ساخت فایل خروجی، در سامانه ثبت ورود شده بود.", ticket: t, hash: h });
+    return;
+  }
+  if (markTime) {
+    rec.result = "dup-device"; state.log.unshift(rec); persist(); refreshStats(); renderLog(rec);
+    showResult({ kind: "warn", title: "⚠️ قبلاً در همین دستگاه ثبت شده", desc: "نخستین ورود این بلیت: " + toJalali(markTime), ticket: t, hash: h });
+    return;
+  }
+  state.marks[h] = now.toISOString();
+  rec.result = "ok"; state.log.unshift(rec); persist(); refreshStats(); renderLog(rec);
+  showResult({ kind: "ok", title: "✅ بلیت معتبر است — ورود ثبت شد", desc: "نام و کد بلیت را با مدرک شرکت‌کننده تطبیق دهید.", ticket: t, hash: h });
+}
+
+function showResult(r) {
+  var el = $("result");
+  el.className = "result " + (r.kind === "info" ? "" : r.kind);
+  setText("r-status", r.title || "");
+  setText("r-desc", r.desc || "");
+  var kv = $("r-kv");
+  if (r.ticket) {
+    kv.classList.remove("hidden");
+    setText("r-name", r.ticket.n || "—");
+    setText("r-code", r.ticket.c || "—");
+    setText("r-reg", r.ticket.r || "—");
+    setText("r-filestatus", fileStatusLabel(r.ticket.s));
+    var mt = r.hash && state.marks[r.hash];
+    setText("r-devicemark", mt ? ("ثبت‌شده در " + toJalali(mt)) : "ثبت‌نشده");
+  } else {
+    kv.classList.add("hidden");
+  }
+}
+function fileStatusLabel(s) {
+  return s === "issued" ? "صادرشده" : s === "used" ? "استفاده‌شده" : s === "cancelled" ? "لغوشده" : (s || "—");
+}
+
+/* ── آمار و گزارش ── */
+function refreshStats() {
+  var total = state.data ? Object.keys(state.data.map).length : 0;
+  setText("st-total", fa(total));
+  setText("st-marked", fa(Object.keys(state.marks).length));
+  setText("st-scans", fa(state.log.length));
+}
+function renderLog(newRec) {
+  var body = $("log-body");
+  body.textContent = "";
+  var rows = state.log.slice(0, 40);
+  $("log-empty").classList.toggle("hidden", state.log.length > 0);
+  $("log-table").classList.toggle("hidden", state.log.length === 0);
+  for (var i = 0; i < rows.length; i++) {
+    var r = rows[i], tr = document.createElement("tr");
+    var label = { "ok": "✅ معتبر", "invalid": "❌ نامعتبر", "cancelled": "🚫 لغو", "used-in-file": "⚠️ قبلاً (فایل)", "dup-device": "⚠️ تکراری در دستگاه" }[r.result] || r.result;
+    var td1 = document.createElement("td"); td1.textContent = toJalali(r.time);
+    var td2 = document.createElement("td"); td2.textContent = label;
+    var td3 = document.createElement("td"); td3.textContent = r.code || "—";
+    var td4 = document.createElement("td"); td4.textContent = r.name || "—";
+    tr.appendChild(td1); tr.appendChild(td2); tr.appendChild(td3); tr.appendChild(td4);
+    body.appendChild(tr);
+  }
+  if (newRec) $("log-table").classList.remove("hidden");
+}
+
+function undoLast() {
+  if (!state.log.length) return;
+  var last = state.log[0];
+  if (last.result === "ok" && last.hash) {
+    delete state.marks[last.hash];
+    state.log.shift();
+    persist(); refreshStats(); renderLog();
+    showResult({ kind: "info", title: "آخرین ورود لغو شد", desc: "اگر اشتباه اسکن کرده بودید، دوباره بررسی کنید." });
+  } else {
+    showResult({ kind: "info", title: "فقط ورودهای موفق قابل لغو هستند", desc: "نتایج نامعتبر نیازی به لغو ندارند." });
+  }
+}
+
+function downloadCsv() {
+  var rows = [["time_iso", "time_jalali", "result", "ticket_code", "name", "token_hash"]];
+  for (var i = 0; i < state.log.length; i++) {
+    var r = state.log[i];
+    rows.push([r.time, toJalali(r.time), r.result, r.code || "", r.name || "", r.hash]);
+  }
+  var csv = "\ufeff" + rows.map(function (r) {
+    return r.map(function (v) { return '"' + String(v).replace(/"/g, '""') + '"'; }).join(",");
+  }).join("\r\n");
+  var a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+  a.download = "scan-report.csv";
+  document.body.appendChild(a); a.click(); a.remove();
+}
+
+function resetAll() {
+  if (!confirm("همهٔ گزارش‌های ثبت‌شده در این دستگاه پاک شود؟")) return;
+  if (!confirm("مطمئنید؟ این عمل بازگشت‌پذیر نیست.")) return;
+  state = { data: null, marks: {}, log: [] };
+  persist(); refreshStats(); renderLog([]);
+  refreshHeader();
+  $("file-chip").textContent = "فایل خروجی: بارگذاری نشده";
+  $("file-info").textContent = "";
+  showResult({ kind: "info", title: "داده‌های دستگاه پاک شد", desc: "فایل خروجی جدید را بارگذاری کنید." });
+}
+
+/* ── دوربین و تصویر ── */
+var stream = null, camTimer = null, cooldownUntil = 0;
+function detector() {
+  return ("BarcodeDetector" in window) ? new window.BarcodeDetector({ formats: ["qr_code"] }) : null;
+}
+async function startCam() {
+  var det = detector();
+  if (!det) { $("cam-unsupported").classList.remove("hidden"); return; }
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+  } catch (e) {
+    showResult({ kind: "bad", title: "دسترسی به دوربین نشد", desc: "مجوز دوربین را بدهید یا از ورود دستی استفاده کنید." });
+    return;
+  }
+  var video = $("video");
+  video.srcObject = stream;
+  $("cam-wrap").classList.remove("hidden");
+  $("cam-btn").textContent = "⏹ خاموش‌کردن دوربین";
+  camTimer = setInterval(async function () {
+    if (Date.now() < cooldownUntil) return;
+    try {
+      var codes = await det.detect(video);
+      if (codes && codes.length) {
+        cooldownUntil = Date.now() + 2000;
+        handleToken(codes[0].rawValue);
+      }
+    } catch (e) { /* فریم بعدی */ }
+  }, 350);
+}
+function stopCam() {
+  if (camTimer) { clearInterval(camTimer); camTimer = null; }
+  if (stream) { stream.getTracks().forEach(function (t) { t.stop(); }); stream = null; }
+  $("cam-wrap").classList.add("hidden");
+  $("cam-btn").textContent = "📷 روشن‌کردن دوربین";
+}
+async function scanImage(file) {
+  var det = detector();
+  if (!det) { $("cam-unsupported").classList.remove("hidden"); return; }
+  try {
+    var bmp = await createImageBitmap(file);
+    var codes = await det.detect(bmp);
+    if (codes && codes.length) handleToken(codes[0].rawValue);
+    else showResult({ kind: "info", title: "بارکدی در تصویر پیدا نشد", desc: "تصویر واضح‌تری امتحان کنید." });
+  } catch (e) {
+    showResult({ kind: "info", title: "تصویر خوانده نشد", desc: "فایل تصویر معتبر بارکد را انتخاب کنید." });
+  }
+}
+
+/* ── رویدادها ── */
+$("file-input").addEventListener("change", function (e) { if (e.target.files[0]) loadExportFile(e.target.files[0]); });
+$("manual-btn").addEventListener("click", function () { handleToken($("manual").value); });
+$("manual").addEventListener("keydown", function (e) { if (e.key === "Enter") handleToken($("manual").value); });
+$("cam-btn").addEventListener("click", function () { stream ? stopCam() : startCam(); });
+$("drop").addEventListener("click", function () { $("img-input").click(); });
+$("img-input").addEventListener("change", function (e) { if (e.target.files[0]) scanImage(e.target.files[0]); });
+$("drop").addEventListener("dragover", function (e) { e.preventDefault(); $("drop").classList.add("over"); });
+$("drop").addEventListener("dragleave", function () { $("drop").classList.remove("over"); });
+$("drop").addEventListener("drop", function (e) {
+  e.preventDefault(); $("drop").classList.remove("over");
+  if (e.dataTransfer.files[0]) scanImage(e.dataTransfer.files[0]);
+});
+$("undo-btn").addEventListener("click", undoLast);
+$("csv-btn").addEventListener("click", downloadCsv);
+$("reset-btn").addEventListener("click", resetAll);
+window.addEventListener("beforeunload", stopCam);
+refreshStats(); renderLog([]);
+</script>
+</body>
+</html>

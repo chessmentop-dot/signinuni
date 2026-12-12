@@ -27,6 +27,7 @@
         {% endif %}
         {% if g.user.role == 'super_admin' %}
           <a href="{{ url_for('admin.users') }}">کاربران</a>
+          <a href="{{ url_for('backup.backup_page') }}">پشتیبان‌گیری</a>
         {% endif %}
         {% if g.user.role in ('super_admin', 'admin', 'operator') %}
           <a href="{{ url_for('public.scan_page') }}" class="btn btn-primary btn-sm">📷 اسکن QR</a>

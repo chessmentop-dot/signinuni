@@ -2,13 +2,17 @@
 
 اجرا در GitHub Actions: python tests/ci_smoke.py
 """
+import hashlib
+import io
 import json
 import os
 import re
 import secrets
+import sqlite3
 import sys
 import tempfile
 import traceback
+import zipfile
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -490,6 +494,178 @@ try:
     r = client.post('/admin/reconciliation/batches/1/apply',
                     data={'_csrf': cop}, follow_redirects=True)
     check('operator 403 apply', r.status_code == 403)
+
+    # ================= پشتیبان‌گیری و بازیابی (فقط مدیر ارشد) =================
+    r = client.get('/admin/backup', follow_redirects=True)
+    check('operator 403 backup page', r.status_code == 403)
+    r = client.get('/admin/backup/download', follow_redirects=True)
+    check('operator 403 backup download', r.status_code == 403)
+    r = client.post('/admin/backup/restore',
+                    data={'_csrf': cop, 'confirm_text': 'بازیابی',
+                          'file': (io.BytesIO(b'PKx'), 'b.zip')}, follow_redirects=True)
+    check('operator 403 backup restore', r.status_code == 403)
+    r = client.post('/admin/backup/offline-export',
+                    data={'_csrf': cop, 'event_id': '1'}, follow_redirects=True)
+    check('operator 403 offline export', r.status_code == 403)
+    anon_c = app.test_client()
+    r = anon_c.get('/admin/backup')
+    check('anonymous redirected from backup', r.status_code == 302)
+
+    # بازگشت به مدیر ارشد
+    c_out = csrf(client, '/scan')
+    client.post('/logout', data={'_csrf': c_out})
+    client.post('/login', data={'_csrf': csrf(client, '/login'),
+                                'username': 'admin', 'password': 'pass12345678'},
+                follow_redirects=True)
+    c = csrf(client, '/admin/backup')
+    r = client.get('/admin/backup')
+    check('backup page for super admin', r.status_code == 200 and 'بازیابی' in r.text)
+
+    # ── دانلود پشتیبان کامل
+    r = client.get('/admin/backup/download')
+    check('backup download 200 zip', r.status_code == 200 and r.data[:2] == b'PK')
+    zip_bytes = r.data
+    with zipfile.ZipFile(io.BytesIO(zip_bytes)) as zf:
+        names = zf.namelist()
+        check('backup zip structure', 'manifest.json' in names
+              and 'database.sqlite' in names and 'secret_key' in names)
+        manifest = json.loads(zf.read('manifest.json'))
+        check('backup manifest type', manifest['type'] == 'signinuni-backup'
+              and manifest['schema_version'] == 1)
+        db_bytes = zf.read('database.sqlite')
+        check('backup db checksum', hashlib.sha256(db_bytes).hexdigest()
+              == manifest['database']['sha256'])
+    tmpdb = os.path.join(tmp, 'backupcheck.sqlite')
+    open(tmpdb, 'wb').write(db_bytes)
+    con = sqlite3.connect(tmpdb)
+    reg_count = con.execute('SELECT COUNT(*) FROM registrations').fetchone()[0]
+    user_count = con.execute('SELECT COUNT(*) FROM users').fetchone()[0]
+    con.close()
+    check('backup counts match manifest',
+          manifest['database']['tables'].get('registrations') == reg_count
+          and user_count >= 1)
+    upload_dir_ci = os.environ['UPLOAD_DIR']
+    disk_uploads = sorted(os.listdir(upload_dir_ci)) if os.path.isdir(upload_dir_ci) else []
+    check('backup uploads listed', manifest['uploads']['count'] == len(disk_uploads))
+    secret_path = os.path.join(os.environ['DATA_DIR'], 'secret_key')
+    old_secret = open(secret_path).read()
+
+    # ── خروجی آفلاین بلیت‌ها
+    with app.app_context():
+        from app.models import Ticket as Tk, Event as Ev
+        from app.helpers import gen_ticket_token, ticket_code_from_id
+        ev_id = Ev.query.first().id
+        tk = Tk.query.first()
+        if tk is None:
+            reg0 = R.query.first()
+            tk = Tk(registration_id=reg0.id, event_id=ev_id, token=gen_ticket_token(),
+                    status='issued', code='PENDING-00000000')
+            db.session.add(tk)
+            db.session.flush()
+            tk.code = ticket_code_from_id(tk.id)
+            db.session.commit()
+        known_token = tk.token
+        known_hash = hashlib.sha256(tk.token.encode()).hexdigest()
+    r = client.post('/admin/backup/offline-export',
+                    data={'_csrf': c, 'event_id': str(ev_id), 'include_names': 'on'})
+    check('offline export 200 and no raw token', r.status_code == 200
+          and known_token.encode() not in r.data)
+    payload = json.loads(r.data)
+    recomputed = hashlib.sha256(json.dumps(
+        payload['tickets'], sort_keys=True, ensure_ascii=False,
+        separators=(',', ':')).encode()).hexdigest()
+    check('offline export checksum', recomputed == payload['checksum'])
+    check('offline export hash matches sha256(token)',
+          any(t['h'] == known_hash for t in payload['tickets']))
+    check('offline export includes names', payload['include_names'] is True
+          and any(t.get('n') for t in payload['tickets']))
+    r = client.post('/admin/backup/offline-export',
+                    data={'_csrf': c, 'event_id': str(ev_id)})
+    p2 = json.loads(r.data)
+    check('offline export without names', p2['include_names'] is False
+          and all('n' not in t for t in p2['tickets']))
+
+    # ── تغییر وضعیت: ثبت‌نام اضافه، حذف فایل آپلودی، تغییر secret_key
+    with app.app_context():
+        from app.models import Registration as Rg
+        extra = Rg(code='RG-ZZTEST99', access_token=secrets.token_urlsafe(24),
+                   event_id=ev_id, form_id=1, answers_json='{}',
+                   display_name='تست اضافه', participant_mobile='09120000099')
+        db.session.add(extra)
+        db.session.flush()
+        extra_id = extra.id
+        db.session.commit()
+    dummy_name = 'a' * 32 + '.png'
+    open(os.path.join(upload_dir_ci, dummy_name), 'w').write('x')
+    if disk_uploads:
+        os.remove(os.path.join(upload_dir_ci, disk_uploads[0]))
+    open(secret_path, 'w').write('changed-for-test')
+
+    def try_restore(zdata, confirm='بازیابی', fname='backup.zip'):
+        # پاک‌کردن سطل محدودساز نرخ — آزمون مستقل از سقف ۳ تلاش در ۱۰ دقیقه
+        from app.helpers import rate_limiter as _rl
+        _rl._buckets.clear()
+        rr = client.post('/admin/backup/restore',
+                         data={'_csrf': c, 'confirm_text': confirm,
+                               'file': (io.BytesIO(zdata), fname)},
+                         follow_redirects=True)
+        return rr
+
+    # ── بازیابی: تأیید اشتباه، schema ناهمخوان، checksum دستکاری‌شده، zip-slip
+    r = try_restore(zip_bytes, confirm='بازیابی کردن')
+    check('restore rejected on wrong confirm text', 'بازیابی کامل انجام شد' not in r.text)
+
+    def rebuild(transform):
+        out = io.BytesIO()
+        with zipfile.ZipFile(io.BytesIO(zip_bytes)) as zin, \
+                zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED) as zout:
+            for item in zin.infolist():
+                data = zin.read(item.filename)
+                data = transform(item.filename, data)
+                if data is not None:
+                    zout.writestr(item, data)
+        return out.getvalue()
+
+    bad_schema = rebuild(lambda n, d: (json.dumps({**json.loads(d), 'schema_version': 99}).encode()
+                                       if n == 'manifest.json' else d))
+    r = try_restore(bad_schema)
+    check('restore rejects schema mismatch', 'نسخهٔ ساختار' in r.text)
+
+    bad_hash = rebuild(lambda n, d: (json.dumps({**json.loads(d),
+                                                 'database': {**json.loads(d)['database'],
+                                                              'sha256': '0' * 64}}).encode()
+                                     if n == 'manifest.json' else d))
+    r = try_restore(bad_hash)
+    check('restore rejects tampered db checksum', 'همخوان نیست' in r.text)
+    with app.app_context():
+        check('failed restore left state intact',
+              db.session.get(Rg, extra_id) is not None)
+
+    evil = io.BytesIO()
+    with zipfile.ZipFile(evil, 'w') as z2:
+        z2.writestr('manifest.json', json.dumps(manifest))
+        z2.writestr('database.sqlite', db_bytes)
+        z2.writestr('uploads/../evil.txt', 'x')
+    r = try_restore(evil.getvalue())
+    check('restore blocks zip-slip path', 'مسیر نامعتبر' in r.text or 'مجاز نیست' in r.text)
+
+    # ── بازیابی معتبر
+    r = try_restore(zip_bytes)
+    check('restore success', 'بازیابی کامل انجام شد' in r.text)
+    with app.app_context():
+        gone = db.session.get(Rg, extra_id) is None
+    check('restore removed post-backup registration', gone)
+    check('restore brought back upload file',
+          (not disk_uploads) or os.path.exists(os.path.join(upload_dir_ci, disk_uploads[0])))
+    check('restore removed post-backup upload', not os.path.exists(
+        os.path.join(upload_dir_ci, dummy_name)))
+    check('restore secret_key', open(secret_path).read() == old_secret)
+    pre = os.path.join(os.environ['DATA_DIR'], 'pre_restore')
+    check('pre-restore safety backup exists', os.path.isdir(pre) and any(
+        os.path.exists(os.path.join(pre, d, 'database.sqlite'))
+        for d in os.listdir(pre) if os.path.isdir(os.path.join(pre, d))))
+    r = client.get('/admin/backup')
+    check('session valid after restore', r.status_code == 200)
 
     print(f"\n====== CI smoke: {'ALL OK' if not failures else 'FAILURES: ' + ', '.join(failures)} ======")
     sys.exit(1 if failures else 0)

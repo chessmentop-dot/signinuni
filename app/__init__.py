@@ -82,6 +82,7 @@ def create_app():
     app.config.update(
         SECRET_KEY=_load_secret_key(data_dir),
         SQLALCHEMY_DATABASE_URI='sqlite:///' + db_path,
+        DATABASE_PATH=db_path,
         SQLALCHEMY_ENGINE_OPTIONS={'poolclass': NullPool},
         SQLALCHEMY_TRACK_MODIFICATIONS=False,
         MAX_CONTENT_LENGTH=int(os.environ.get('MAX_CONTENT_LENGTH', str(10 * 1024 * 1024))),
@@ -181,10 +182,12 @@ def create_app():
     from .public import bp as public_bp
     from .api import bp as api_bp
     from .admin import bp as admin_bp
+    from .backup import bp as backup_bp
     app.register_blueprint(auth_bp)
     app.register_blueprint(public_bp)
     app.register_blueprint(api_bp)
     app.register_blueprint(admin_bp)
+    app.register_blueprint(backup_bp)
 
     # ----------------------------------------------------------- هدرهای امنیتی
     @app.after_request

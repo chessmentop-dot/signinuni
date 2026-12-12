@@ -31,6 +31,9 @@ jobs:
       - name: Run dynamic security tests
         run: python tests/security_dynamic.py
 
+      - name: Run offline app tests (node)
+        run: node tests/offline_app_test.js
+
   docker:
     name: Build & push image (GHCR)
     runs-on: ubuntu-latest
